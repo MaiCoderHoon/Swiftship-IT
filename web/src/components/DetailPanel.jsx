@@ -1,8 +1,9 @@
 // One exception, the three systems side by side. The server decides which fields disagree;
 // this panel only paints the marked ones. On a phone the three columns stack.
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 
-export default function DetailPanel({ open, detail, status, onClose }) {
+export default function DetailPanel({ open, detail, status, onClose, onAction }) {
   return (
     <AnimatePresence>
       {open && (
@@ -63,11 +64,48 @@ export default function DetailPanel({ open, detail, status, onClose }) {
               {detail && (
                 <p className="mt-4 text-xs text-muted">Highlighted fields are the ones that disagree across systems.</p>
               )}
+              {detail && <Actions key={detail.id} detail={detail} onAction={onAction} />}
             </div>
           </motion.aside>
         </motion.div>
       )}
     </AnimatePresence>
+  )
+}
+
+// Each press adds one row to the audit log. It does not change any figure.
+function Actions({ detail, onAction }) {
+  const [state, setState] = useState({ busy: false, message: '', error: false })
+
+  const press = async (action) => {
+    setState({ busy: true, message: 'Saving…', error: false })
+    try {
+      const saved = await onAction(detail.id, action)
+      setState({ busy: false, message: `Logged: ${saved.action}, ${saved.amount} at risk.`, error: false })
+    } catch (e) {
+      setState({ busy: false, message: e.message, error: true })
+    }
+  }
+
+  return (
+    <div className="mt-4 rounded-xl border border-line bg-white p-4">
+      <div className="flex flex-wrap gap-2">
+        {[['approve', 'Approve'], ['resolve', 'Resolve'], ['escalate', 'Escalate']].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            disabled={state.busy}
+            onClick={() => press(key)}
+            className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p role="status" className={'mt-2 text-xs ' + (state.error ? 'text-risk' : 'text-muted')}>
+        {state.message || 'Saved to the action log. Money figures do not change.'}
+      </p>
+    </div>
   )
 }
 

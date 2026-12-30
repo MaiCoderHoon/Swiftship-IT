@@ -41,3 +41,12 @@ def test_second_run_keeps_the_password_the_live_app_uses(monkeypatch, tmp_path):
     assert not any("PASSWORD" in s for s in statements)
     assert any("GRANT SELECT" in s for s in statements)  # new tables still get their grant
     assert (tmp_path / ".env.vercel").read_text() == "DATABASE_URL=unchanged\n"
+
+
+def test_the_public_login_can_write_demo_tables_only(monkeypatch, tmp_path):
+    statements = run(monkeypatch, tmp_path, role_exists=True)
+    grants = [s for s in statements if "GRANT" in s]
+    writes = [s for s in grants if any(word in s for word in ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "ALL"))]
+    assert len(writes) == len(script.DEMO_TABLES)
+    assert all("demo_" in s and "UPDATE" not in s and "TRUNCATE" not in s for s in writes)
+    assert not any(f"Identifier('{table}')" in s for s in writes for table in script.TABLES + ["load_batches"])

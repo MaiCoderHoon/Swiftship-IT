@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 
 import app as web
-from api.db import get_connection
+from api.db import get_direct_connection
 from api.ingest import load_file
 from api.load import FILES
 from api.reconcile import read_as_of, reconcile
@@ -22,14 +22,13 @@ needs_db = pytest.mark.skipif(not os.environ.get("DATABASE_URL") and not Path(".
 def schema(monkeypatch):
     """An empty copy of the tables. The app is pointed at it for the length of one test."""
     name = "t_" + uuid.uuid4().hex[:10]
-    admin = get_connection()
-    admin.autocommit = True
+    admin = get_direct_connection()
     admin.execute(f"CREATE SCHEMA {name}")
     admin.execute(f"SET search_path TO {name}")
     admin.execute((ROOT / "api" / "schema.sql").read_text())
 
     def connect():
-        c = get_connection()
+        c = get_direct_connection()
         c.execute(f"SET search_path TO {name}")
         return c
 

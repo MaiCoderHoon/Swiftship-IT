@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from api import dashboard as D
-from api.db import get_connection
+from api.db import get_direct_connection
 from api.ingest import load_file
 from api.load import FILES
 from api.reconcile import reconcile
@@ -30,8 +30,7 @@ def conn():
     module: every test here only reads, so there is nothing to isolate between them, and one
     load over the network instead of one per test keeps the suite fast."""
     name = "t_" + uuid.uuid4().hex[:10]
-    c = get_connection()
-    c.autocommit = True
+    c = get_direct_connection()
     c.execute(f"CREATE SCHEMA {name}")
     c.execute(f"SET search_path TO {name}")
     c.execute((ROOT / "api" / "schema.sql").read_text())

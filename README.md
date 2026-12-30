@@ -30,8 +30,30 @@ cd web && npm install && npm run dev   # the dashboard on :5173, proxying /api t
 ```
 
 Build for production (what Vercel runs): `cd web && npm ci && npm run build` → `web/dist`,
-which the app serves at `/`. The live app reads with the `swiftship_read` login; run
-`python -m scripts.create_read_role` once so it can SELECT the tables the dashboard reads.
+which the app serves at `/`. The live app uses the `swiftship_read` login; run
+`python -m scripts.create_read_role` once to create the demo tables and grant access.
+
+## Demo buttons
+The page opens on the real data. The demo buttons change a copy of it, shown under **Demo**.
+
+- **Fix and replay** (Quarantine tab): edit a rejected record and run it again.
+- **Simulate dirty feed**: add a new messy batch made in code ([api/feed.py](api/feed.py)). A known
+  renamed column is mapped; an unknown one quarantines every row of that file with the reason.
+- **Approve / Resolve / Escalate** (inside an exception): one row each in the action log.
+  They do not change any money figure.
+- **Reset demo**: empty the demo tables, including the action log.
+
+The web app can write only `demo_feed_rows`, `demo_quarantine_fixes` and `demo_actions`; the real
+tables are SELECT-only for it, which the database enforces. To show new figures,
+[api/demo.py](api/demo.py) copies the data into temporary tables, applies the demo changes with the
+same loader and rules, and rolls it all back. That needs Neon's direct (not pooled) connection.
+
+Anyone with the link can press these, so they stop at 5 feed batches, 50 fixes, 200 actions and
+200 characters per field. The demo is shared by all visitors.
+
+Note: the loader itself reads columns by name and ignores extra ones, so a renamed `carrier` or
+`contracted_rate` column in a real file would load as blank without a warning. The demo feed
+checks column names first; `python -m api.load` does not.
 
 ## Assumptions
 The brief does not give these values, so they are **assumptions to confirm with SwiftShip**.

@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastapi",
+  "regions": ["sin1"],
   "buildCommand": "cd web && npm ci && npm run build"
 }

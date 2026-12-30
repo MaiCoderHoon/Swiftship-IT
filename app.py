@@ -1,5 +1,6 @@
-"""The live web app. It only reads. All dollar figures are summed in SQL / Python
-(see api/dashboard.py and api/report.py) and arrive here as ready-made text.
+"""The live web app. The real tables are only read; the demo buttons write demo_ tables only
+(see api/demo.py). All dollar figures are summed in SQL / Python (see api/dashboard.py and
+api/report.py) and arrive here as ready-made text.
 
 Run locally:
     uvicorn app:app                 (the API)
@@ -7,74 +8,124 @@ Run locally:
 Build for production:  cd web && npm run build   ->   web/dist, served at "/".
 """
 import logging
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Literal
 
+import psycopg
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
-from api.dashboard import TYPE_LABELS, dashboard, exception_detail, quarantine_list
-from api.db import get_connection
+from api import demo as demo_data
+from api.dashboard import TYPE_LABELS, dashboard, exception_detail
+from api.db import get_connection, get_direct_connection
 
 ROOT = Path(__file__).resolve().parent
 log = logging.getLogger(__name__)
 app = FastAPI()
 
 
-def _read():
-    """Open a connection, or turn any failure into a 503 that leaks no detail."""
+@contextmanager
+def _db(failure, demo=False):
+    """A connection for one request. Any unexpected failure becomes a 503 that leaks no detail.
+    The demo needs a direct connection; everything else uses the normal one."""
     try:
-        return get_connection()
+        with (get_direct_connection() if demo else get_connection()) as conn:
+            yield conn
+    except HTTPException:
+        raise
+    except demo_data.DemoError as e:
+        raise HTTPException(e.status, e.message)
+    except (psycopg.DataError, ArithmeticError) as e:  # a typed value the database cannot hold
+        log.warning("demo input refused: %s", e)
+        raise HTTPException(422, "The database cannot store that value. Nothing was saved.")
     except Exception:
-        log.exception("database connection failed")
-        raise HTTPException(503, "The report could not be read from the database.")
+        log.exception("request failed")
+        raise HTTPException(503, failure)
 
 
 @app.get("/api/dashboard")
 def api_dashboard(carrier: str | None = None, tier: str | None = None,
-                  type: str | None = None):
+                  type: str | None = None, demo: bool = False):
     """KPIs, money cards, flow and the work queue for the given filters."""
     if type is not None and type not in TYPE_LABELS:
         raise HTTPException(422, f"unknown exception type {type!r}")
-    try:
-        with _read() as conn:
-            data = dashboard(conn, carrier=carrier, tier=tier, exception_type=type)
-    except HTTPException:
-        raise
-    except Exception:
-        log.exception("dashboard failed")
-        raise HTTPException(503, "The report could not be read from the database.")
+    read = demo_data.dashboard_view if demo else dashboard
+    with _db("The report could not be read from the database.", demo) as conn:
+        data = read(conn, carrier=carrier, tier=tier, exception_type=type)
     if data is None:  # no exception rows yet: say so, rather than show $0.00 as a result
         raise HTTPException(503, "The report is not built yet. Run: python -m api.report")
     return data
 
 
 @app.get("/api/exceptions/{exception_id}")
-def api_exception(exception_id: int):
+def api_exception(exception_id: int, demo: bool = False):
     """One exception: the ERP, tracking and invoice records side by side."""
-    try:
-        with _read() as conn:
-            data = exception_detail(conn, exception_id)
-    except HTTPException:
-        raise
-    except Exception:
-        log.exception("exception detail failed")
-        raise HTTPException(503, "The record could not be read from the database.")
+    read = demo_data.exception_view if demo else exception_detail
+    with _db("The record could not be read from the database.", demo) as conn:
+        data = read(conn, exception_id)
     if data is None:
         raise HTTPException(404, "No such exception. The report may have been rebuilt; reload.")
     return data
 
 
 @app.get("/api/quarantine")
-def api_quarantine():
+def api_quarantine(demo: bool = False):
     """The quarantined records with their exact reason."""
-    try:
-        with _read() as conn:
-            return {"records": quarantine_list(conn)}
-    except HTTPException:
-        raise
-    except Exception:
-        log.exception("quarantine failed")
-        raise HTTPException(503, "The quarantine list could not be read from the database.")
+    with _db("The quarantine list could not be read from the database.", demo) as conn:
+        if demo:
+            with demo_data.scratch(conn):
+                return {"records": demo_data.quarantine_view(conn)}
+        return {"records": demo_data.quarantine_view(conn)}
+
+
+# ---------- the demo buttons. Every write lands in a demo_ table. ----------
+
+class Fix(BaseModel):
+    source: str
+    record_hash: str
+    fields: dict[str, str]
+
+
+class Action(BaseModel):
+    exception_id: int
+    action: Literal["approve", "resolve", "escalate"]
+    demo: bool = False
+
+
+NOT_SAVED = "The demo could not save that. Nothing was changed."
+
+
+@app.post("/api/demo/feed")
+def api_demo_feed():
+    with _db(NOT_SAVED, demo=True) as conn:
+        return demo_data.add_feed(conn)
+
+
+@app.post("/api/demo/fix")
+def api_demo_fix(fix: Fix):
+    with _db(NOT_SAVED, demo=True) as conn:
+        return demo_data.add_fix(conn, fix.source, fix.record_hash, fix.fields)
+
+
+@app.post("/api/demo/actions")
+def api_demo_action(press: Action):
+    with _db(NOT_SAVED, demo=True) as conn:
+        return demo_data.add_action(conn, press.exception_id, press.action, press.demo)
+
+
+@app.get("/api/demo/actions")
+def api_demo_action_log():
+    with _db("The action log could not be read from the database.") as conn:
+        return {"actions": demo_data.action_log(conn)}
+
+
+@app.post("/api/demo/reset")
+def api_demo_reset():
+    with _db(NOT_SAVED, demo=True) as conn:
+        demo_data.reset(conn)
+    return {"reset": True}
 
 
 @app.get("/docs/root-causes.md")
