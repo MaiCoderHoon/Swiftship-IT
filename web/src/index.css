@@ -69,15 +69,10 @@ button:disabled { cursor: not-allowed; }
   box-shadow: inset 3px 0 0 var(--color-amber-2);
 }
 
-/* The flow draws itself downwards once: systems, then exceptions, then fixes. */
-@keyframes flow-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-@keyframes grow { from { transform: scaleY(0); } }
+/* Dialog slide and connector marching stroke. View entrances are driven by GSAP (src/gsap.js). */
 @keyframes slide-in { from { transform: translateX(48px); opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes march { to { stroke-dashoffset: -12; } }
-.flow-1 { animation: flow-down .35s ease-out both; }
-.flow-2 { animation: grow .45s cubic-bezier(.2, .8, .2, 1) .25s both; transform-origin: bottom; }
-.flow-3 { animation: flow-down .45s ease-out .6s both; }
 .marching { stroke-dasharray: 4 2; animation: march .6s linear infinite; }
 
 dialog.sheet[open] { animation: slide-in .22s ease-out; }
