@@ -1,64 +1,112 @@
-// The work queue, already sorted by money at risk on the server. Click a row to see the
-// three systems side by side.
+// The work queue, already sorted by money at risk on the server. Money comes first in each
+// row because it decides what to open next. On a phone each row becomes a small block.
+import Notice from './Notice.jsx'
+import { TypeIcon } from './Icons.jsx'
 
-const TYPE_TONE = {
-  sla_breach: 'bg-red-50 text-red-700',
-  billing_overcharge: 'bg-amber-50 text-amber-700',
-  stalled_shipment: 'bg-sky-50 text-sky-700',
-  orphan_conflict: 'bg-violet-50 text-violet-700',
+const DONE = { approve: 'Approved', resolve: 'Resolved', escalate: 'Escalated' }
+
+export default function WorkQueue({ queue, selectedId, onSelect, lastAction, focus, onClearFocus, tierPicked }) {
+  const firstUnpriced = queue.find((r) => !r.priced)
+  return (
+    <section aria-labelledby="queue-title">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div>
+          <h2 id="queue-title" className="text-2xl font-medium tracking-tight">Work queue</h2>
+          <p className="mt-1 text-sm text-muted">
+            {queue.length} {queue.length === 1 ? 'exception' : 'exceptions'}, most money at risk first.
+            {tierPicked && ' Orphan records have no customer tier, so a tier filter hides them.'}
+          </p>
+        </div>
+        {focus && (
+          <p className="flex items-center gap-3 rounded-lg bg-lime px-3 py-2 text-sm">
+            <span>Fix {focus.rank}: <span className="font-medium">{focus.label}</span></span>
+            <button type="button" onClick={onClearFocus} className="underline underline-offset-4">Show all</button>
+          </p>
+        )}
+      </div>
+
+      {!queue.length && (
+        <div className="mt-4"><Notice title="No exceptions match these filters.">Clear a filter to see the rest of the queue.</Notice></div>
+      )}
+
+      {queue.length > 0 && (
+        <>
+          <table className="mt-4 hidden w-full text-sm md:table">
+            <thead className="sticky top-16 z-10 bg-wash">
+              <tr>
+                <th className="th w-32 rounded-l-lg text-right">At risk</th>
+                <th className="th w-40 pl-6">Order</th>
+                <th className="th">What is wrong</th>
+                <th className="th">Carrier</th>
+                <th className="th hidden lg:table-cell">Tier</th>
+                <th className="th rounded-r-lg text-right">Value exposed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {queue.flatMap((row) => [
+                row === firstUnpriced && (
+                  <tr key="unpriced"><td colSpan={6} className="px-3 pt-8 pb-2 text-xs text-muted">
+                    No money is counted at risk below this line. Ordered by value exposed.
+                  </td></tr>
+                ),
+                <tr
+                  key={row.id}
+                  onClick={() => onSelect(row.id)}
+                  className={'group cursor-pointer border-b border-line transition-colors hover:bg-wash ' + (selectedId === row.id ? 'bg-wash' : '')}
+                >
+                  <td className="td text-right tabular-nums">
+                    <span className={row.priced ? 'text-base font-medium' : 'text-muted'}>{row.at_risk}</span>
+                    {row.priced && <span aria-hidden="true" className="mt-1 ml-auto block h-1 rounded-full bg-coral" style={{ width: `${row.weight}%` }} />}
+                  </td>
+                  <td className="td pl-6">
+                    {/* The row is clickable for the mouse; this button is the keyboard and screen reader way in. */}
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onSelect(row.id) }}
+                      className="font-mono text-[13px] font-medium whitespace-nowrap underline-offset-4 group-hover:underline">
+                      {row.order_id}
+                    </button>
+                    {row.invoice_id && <span className="block font-mono text-xs text-muted">{row.invoice_id}</span>}
+                  </td>
+                  <td className="td">
+                    <span className="flex flex-wrap items-center gap-x-1.5 font-medium">
+                      <TypeIcon type={row.type} />{row.type_label}
+                      <Logged action={lastAction(row)} />
+                    </span>
+                    <span className="mt-0.5 block text-muted">{row.detail}</span>
+                  </td>
+                  <td className="td">{row.carrier}</td>
+                  <td className="td hidden lg:table-cell">{row.tier || <span className="text-muted">None</span>}</td>
+                  <td className="td text-right text-muted tabular-nums">{row.value_exposed}</td>
+                </tr>,
+              ])}
+            </tbody>
+          </table>
+
+          <ul className="mt-4 divide-y divide-line border-y border-line md:hidden">
+            {queue.map((row) => (
+              <li key={row.id}>
+                <button type="button" onClick={() => onSelect(row.id)} className="block w-full py-3.5 text-left text-sm">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="font-mono text-[13px] font-medium">{row.order_id}</span>
+                    <span className={'tabular-nums ' + (row.priced ? 'text-base font-medium' : 'text-muted')}>{row.at_risk}</span>
+                  </span>
+                  <span className="mt-1 flex flex-wrap items-center gap-x-1.5 font-medium">
+                    <TypeIcon type={row.type} />{row.type_label}<Logged action={lastAction(row)} />
+                  </span>
+                  <span className="mt-0.5 block text-muted">{row.detail}</span>
+                  <span className="mt-1 block text-xs text-muted">
+                    {row.carrier}{row.tier && `, ${row.tier}`}, {row.value_exposed} exposed
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  )
 }
 
-export default function WorkQueue({ queue, selectedId, onSelect }) {
-  if (!queue.length) {
-    return (
-      <p className="mt-6 rounded-lg border border-line bg-white p-6 text-sm text-muted">
-        No exceptions match these filters.
-      </p>
-    )
-  }
-  return (
-    <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
-          <tr>
-            <th className="px-4 py-3">Type</th>
-            <th className="px-4 py-3">Order</th>
-            <th className="px-4 py-3">Carrier</th>
-            <th className="px-4 py-3">Tier</th>
-            <th className="px-4 py-3 text-right">At risk</th>
-            <th className="px-4 py-3 text-right">Value exposed</th>
-            <th className="px-4 py-3">What is wrong</th>
-          </tr>
-        </thead>
-        <tbody>
-          {queue.map((row) => (
-            <tr
-              key={row.id}
-              onClick={() => onSelect(row.id)}
-              tabIndex={0}
-              role="button"
-              aria-label={`Open ${row.order_id}`}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(row.id) } }}
-              className={
-                'cursor-pointer border-b border-line/60 last:border-0 hover:bg-slate-50 ' +
-                (selectedId === row.id ? 'bg-slate-100' : '')
-              }
-            >
-              <td className="px-4 py-3">
-                <span className={'rounded-full px-2 py-0.5 text-xs font-medium ' + (TYPE_TONE[row.type] || 'bg-slate-100 text-slate-700')}>
-                  {row.type_label}
-                </span>
-              </td>
-              <td className="px-4 py-3 font-medium">{row.order_id}</td>
-              <td className="px-4 py-3">{row.carrier}</td>
-              <td className="px-4 py-3">{row.tier || '—'}</td>
-              <td className="px-4 py-3 text-right font-semibold tabular-nums text-risk">{row.at_risk}</td>
-              <td className="px-4 py-3 text-right tabular-nums text-muted">{row.value_exposed}</td>
-              <td className="px-4 py-3 text-muted">{row.detail}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
+function Logged({ action }) {
+  if (!action) return null
+  return <span className="rounded bg-lime px-1.5 text-xs font-medium text-forest">{DONE[action.action] || action.action}</span>
 }

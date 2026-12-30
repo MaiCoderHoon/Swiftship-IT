@@ -1,47 +1,50 @@
 // The audit log: one row per Approve / Resolve / Escalate press, newest first.
+import Notice from './Notice.jsx'
 
 export default function ActionLog({ actions, status }) {
-  if (status.state === 'error') {
-    return (
-      <p className="mt-6 rounded-lg border border-line bg-white p-6 text-sm text-risk">
-        Action log unavailable. {status.message}
-      </p>
-    )
-  }
-  if (!actions) return <p className="mt-6 text-sm text-muted">Loading the action log…</p>
-  if (!actions.length) {
-    return (
-      <p className="mt-6 rounded-lg border border-line bg-white p-6 text-sm text-muted">
-        No actions yet. Open an exception in the work queue and press Approve, Resolve or Escalate.
-      </p>
-    )
-  }
   return (
-    <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
+    <section aria-labelledby="log-title">
+      <h1 id="log-title" className="text-2xl font-medium tracking-tight">Action log</h1>
+      <p className="mt-1 max-w-2xl text-sm text-muted">
+        Every Approve, Resolve and Escalate, newest first, with the amounts at that moment. An action does not change any figure.
+      </p>
+      <div className="mt-6">
+        {status.state === 'error' ? <Notice error title="Action log unavailable.">{status.message}</Notice>
+          : !actions ? <Notice title="Loading the action log…" />
+          : !actions.length ? <Notice title="No actions yet.">Open an exception in the work queue and press Approve, Resolve or Escalate.</Notice>
+          : <Table actions={actions} />}
+      </div>
+    </section>
+  )
+}
+
+function Table({ actions }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-3xl text-sm">
+        <thead className="bg-wash">
           <tr>
-            <th className="px-4 py-3">Time</th>
-            <th className="px-4 py-3">Exception ID</th>
-            <th className="px-4 py-3">Order</th>
-            <th className="px-4 py-3">Issue</th>
-            <th className="px-4 py-3">Action</th>
-            <th className="px-4 py-3 text-right">Amount at risk</th>
-            <th className="px-4 py-3 text-right">Value exposed</th>
-            <th className="px-4 py-3">Data</th>
+            <th className="th rounded-l-lg">Time</th>
+            <th className="th">Action</th>
+            <th className="th">Order</th>
+            <th className="th">Issue</th>
+            <th className="th">Exception ID</th>
+            <th className="th text-right">At risk</th>
+            <th className="th text-right">Value exposed</th>
+            <th className="th rounded-r-lg">Data</th>
           </tr>
         </thead>
         <tbody>
           {actions.map((a) => (
-            <tr key={a.id} className="border-b border-line/60 last:border-0">
-              <td className="px-4 py-3 whitespace-nowrap">{a.time}</td>
-              <td className="px-4 py-3 tabular-nums">{a.exception_id}</td>
-              <td className="px-4 py-3 font-medium">{a.order_id}</td>
-              <td className="px-4 py-3 text-muted">{a.reason}</td>
-              <td className="px-4 py-3 font-medium capitalize">{a.action}</td>
-              <td className="px-4 py-3 text-right font-semibold tabular-nums">{a.amount}</td>
-              <td className="px-4 py-3 text-right tabular-nums text-muted">{a.value_exposed}</td>
-              <td className="px-4 py-3 text-muted">{a.view}</td>
+            <tr key={a.id} className="border-b border-line">
+              <td className="td whitespace-nowrap text-muted tabular-nums">{a.time}</td>
+              <td className="td font-medium capitalize">{a.action}</td>
+              <td className="td font-mono text-[13px]">{a.order_id}</td>
+              <td className="td font-mono text-xs text-muted">{a.reason}</td>
+              <td className="td text-muted tabular-nums">{a.exception_id}</td>
+              <td className="td text-right font-medium tabular-nums">{a.amount}</td>
+              <td className="td text-right text-muted tabular-nums">{a.value_exposed}</td>
+              <td className="td capitalize">{a.view}</td>
             </tr>
           ))}
         </tbody>

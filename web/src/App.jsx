@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { MotionConfig } from 'motion/react'
 import {
   fetchActions, fetchDashboard, fetchException, fetchQuarantine, sendAction, sendFeed, sendFix, sendReset,
 } from './api.js'
 import ActionLog from './components/ActionLog.jsx'
-import DemoBar from './components/DemoBar.jsx'
-import Filters from './components/Filters.jsx'
-import MoneyCards from './components/MoneyCards.jsx'
-import Kpis from './components/Kpis.jsx'
-import WorkQueue from './components/WorkQueue.jsx'
-import Quarantine from './components/Quarantine.jsx'
+import DemoReport from './components/DemoReport.jsx'
 import DetailPanel from './components/DetailPanel.jsx'
+import Filters from './components/Filters.jsx'
 import Flow from './components/Flow.jsx'
+import Notice from './components/Notice.jsx'
+import Overview from './components/Overview.jsx'
+import Quarantine from './components/Quarantine.jsx'
+import Sidebar from './components/Sidebar.jsx'
+import WorkQueue from './components/WorkQueue.jsx'
 
 const EMPTY_FILTERS = { carrier: '', tier: '', type: '' }
 
@@ -19,6 +21,8 @@ export default function App() {
   const [data, setData] = useState(null)
   const [status, setStatus] = useState({ state: 'loading', message: '' })
   const [tab, setTab] = useState('queue')
+  const [focus, setFocus] = useState(null) // the fix whose rows the work queue is narrowed to
+  const queueRef = useRef(null)
 
   const [view, setView] = useState('live') // 'live' = real data, 'demo' = the demo copy
   const [version, setVersion] = useState(0) // bumped after a demo change, to read again
@@ -103,7 +107,7 @@ export default function App() {
 
   const feed = () => run(async () => {
     const got = await sendFeed()
-    return { next: 'demo', shown: { title: 'A dirty batch arrived.', before: got.before, after: got.after } }
+    return { next: 'demo', shown: { title: 'A dirty batch arrived.', fed: true, before: got.before, after: got.after } }
   })
 
   const replay = (record, fields) => run(async () => {
@@ -127,123 +131,117 @@ export default function App() {
     return saved
   }
 
-  if (status.state === 'loading' && !data) {
-    return <Shell><p className="text-muted">Loading the report…</p></Shell>
-  }
-  if (status.state === 'error' && !data) {
-    return (
-      <Shell>
-        <div className="rounded-lg border border-line bg-white p-6">
-          <p className="font-medium text-risk">Report unavailable.</p>
-          <p className="mt-1 text-sm text-muted">{status.message}</p>
-        </div>
-      </Shell>
-    )
+  const changeFilters = (next) => { setFilters(next); if (next.type) setFocus(null) }
+  const showFix = (fix) => {
+    setFocus(fix)
+    if (filters.type) setFilters({ ...filters, type: '' })
+    queueRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
 
   // Only a demo answer carries `data.demo`. Until the figures match the chosen view, show none:
   // demo figures must never sit under the Live label, or the other way round.
-  const wrongSource = Boolean(data.demo) !== demo
+  const ready = data && Boolean(data.demo) === demo
+  const loading = status.state === 'loading'
+  const failed = status.state === 'error'
+
+  const queue = ready ? data.queue.filter((r) => !focus || r.reason === focus.reason) : []
+  const at = queue.findIndex((r) => r.id === selectedId)
+  const position = at < 0 ? null : { at: at + 1, of: queue.length, prev: at > 0, next: at < queue.length - 1 }
+
+  // Matched on what the exception is about, because its id changes when the report is rebuilt.
+  const lastAction = (x) => actions?.find((a) => a.view === view && a.reason === x.reason
+    && a.order_id === x.order_id && (a.invoice_id || null) === (x.invoice_id || null))
 
   return (
-    <Shell asOf={data.as_of} refreshing={status.state === 'loading'}>
-      <DemoBar
-        view={view}
-        onView={changeView}
-        demo={data.demo}
-        refreshing={status.state === 'loading'}
-        result={result}
-        busy={busy}
-        onFeed={feed}
-        onReset={reset}
-      />
-      {wrongSource ? (
-        <p role="status" className={'rounded-lg border border-line bg-white p-6 text-sm ' + (status.state === 'error' ? 'text-risk' : 'text-muted')}>
-          {status.state === 'error'
-            ? `The ${demo ? 'demo' : 'real'} figures could not be loaded. ${status.message}`
-            : `Loading the ${demo ? 'demo' : 'real'} figures…`}
-        </p>
-      ) : (
-        <>
-          {status.state === 'error' && (
-            <p role="alert" className="mb-4 rounded-lg border border-line bg-white p-4 text-sm text-risk">
+    <MotionConfig reducedMotion="user">
+      <div className="mx-auto grid max-w-[100rem] grid-cols-1 gap-3 p-3 lg:grid-cols-[14rem_minmax(0,1fr)]">
+        <Sidebar
+          tab={tab}
+          onTab={(next) => { setTab(next); window.scrollTo(0, 0) }}
+          counts={{ quarantined: ready ? data.kpis.quarantined : null, actions: actions?.length }}
+          view={view}
+          onView={changeView}
+          asOf={ready ? data.as_of : null}
+          busy={busy}
+          onFeed={feed}
+          onReset={reset}
+        />
+
+        <main className="min-w-0 rounded-2xl bg-panel px-4 pb-10 sm:px-8">
+          {ready && tab === 'queue' && (
+            <div className="z-20 -mx-4 mb-6 flex min-h-16 flex-wrap items-center justify-between gap-3 rounded-t-2xl bg-panel px-4 py-3 sm:-mx-8 sm:px-8 md:sticky md:top-0">
+              <Filters options={data.options} filters={filters} onChange={changeFilters} />
+              <p role="status" className="text-sm text-muted">{loading ? 'Updating…' : demo ? 'Demo copy' : ''}</p>
+            </div>
+          )}
+          {!(ready && tab === 'queue') && <div className="h-8" />}
+
+          {(result || (ready && data.demo)) && (
+            <DemoReport demo={ready && !loading ? data.demo : null} result={result} onDismiss={() => setResult(null)} />
+          )}
+          {ready && failed && (
+            <p role="alert" className="mb-6 rounded-lg border border-risk/40 px-4 py-3 text-sm text-risk">
               Could not refresh, so the figures below may be out of date. {status.message}
             </p>
           )}
-          <MoneyCards money={data.money} />
-          <Kpis kpis={data.kpis} />
 
-          <Filters options={data.options} filters={filters} onChange={setFilters} />
+          {!ready && (failed
+            ? <Notice error title={`The ${demo ? 'demo' : 'real'} figures could not be loaded.`}
+                action={<button type="button" className="btn" onClick={() => setVersion((v) => v + 1)}>Try again</button>}>{status.message}</Notice>
+            : <Loading label={`Loading the ${demo ? 'demo' : 'real'} figures…`} />)}
 
-          <div className="mt-6 flex gap-1 border-b border-line" role="tablist">
-            <TabButton active={tab === 'queue'} onClick={() => setTab('queue')}>
-              Work queue
-            </TabButton>
-            <TabButton active={tab === 'quarantine'} onClick={() => setTab('quarantine')}>
-              Quarantine ({data.kpis.quarantined})
-            </TabButton>
-            <TabButton active={tab === 'actions'} onClick={() => setTab('actions')}>
-              Action log{actions ? ` (${actions.length})` : ''}
-            </TabButton>
-          </div>
-
-          {tab === 'queue' && <WorkQueue queue={data.queue} selectedId={selectedId} onSelect={setSelectedId} />}
-          {tab === 'quarantine' && (
+          {ready && tab === 'queue' && (
+            <div aria-busy={loading} className={'transition-opacity ' + (loading ? 'opacity-60' : '')}>
+              <Overview money={data.money} kpis={data.kpis} filters={data.filters} options={data.options}
+                onReviewQuarantine={() => { setTab('quarantine'); window.scrollTo(0, 0) }} />
+              <div className="mt-10">
+                <Flow flow={data.flow} activeType={filters.type} activeReason={focus?.reason}
+                  onType={(type) => changeFilters({ ...filters, type })} onFix={showFix} onOpen={setSelectedId} />
+              </div>
+              <div ref={queueRef} className="mt-14 scroll-mt-20">
+                <WorkQueue queue={queue} selectedId={selectedId} onSelect={setSelectedId} lastAction={lastAction}
+                  focus={focus} onClearFocus={() => setFocus(null)} tierPicked={Boolean(filters.tier)} />
+              </div>
+            </div>
+          )}
+          {ready && tab === 'quarantine' && (
             <Quarantine records={quarantine} status={quarantineStatus} busy={busy} onReplay={replay} />
           )}
-          {tab === 'actions' && <ActionLog actions={actions} status={actionsStatus} />}
+          {ready && tab === 'actions' && <ActionLog actions={actions} status={actionsStatus} />}
 
-          <Flow flow={data.flow} />
-        </>
-      )}
+          <footer className="mt-14 border-t border-line pt-4 text-xs leading-relaxed text-muted">
+            Every dollar figure is calculated in Python and SQL. This page only displays them.
+            The as-of date and SLA penalty rates are assumptions to confirm with SwiftShip.{' '}
+            <a className="underline underline-offset-4 hover:text-ink" href="/docs/root-causes.md">Read the root causes</a>
+          </footer>
+        </main>
+      </div>
 
       <DetailPanel
         open={selectedId != null}
-        detail={detail}
+        row={data?.queue.find((r) => r.id === selectedId)}
+        detail={detail?.id === selectedId ? detail : null} // never the last record under the next one's number
         status={detailStatus}
+        position={position}
+        onStep={(by) => setSelectedId(queue[at + by].id)}
+        lastAction={lastAction}
         onClose={closeDetail}
         onAction={act}
       />
-    </Shell>
+    </MotionConfig>
   )
 }
 
-function Shell({ children, asOf, refreshing }) {
+// The page's own shape in grey, so nothing jumps when the figures arrive.
+function Loading({ label }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">SwiftShip reconciliation</h1>
-        <p className="mt-1 text-sm text-muted">
-          ERP, carrier tracking and billing, reconciled.{' '}
-          {asOf && <>As of {asOf}.</>}{' '}
-          {refreshing && <span className="text-muted">Updating…</span>}
-        </p>
-        <p className="mt-1 text-xs text-muted">
-          Every dollar figure is calculated in Python and SQL. This page only displays them.{' '}
-          The as-of date and SLA penalty rates are assumptions to confirm with SwiftShip.{' '}
-          <a className="underline" href="/docs/root-causes.md">Root causes</a>
-        </p>
-      </header>
-      {children}
+    <div role="status">
+      <p className="text-center text-sm text-muted">{label}</p>
+      <div aria-hidden="true" className="animate-pulse">
+        <div className="mx-auto mt-4 h-20 w-80 max-w-full rounded-xl bg-wash" />
+        <div className="mt-16 grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-40 rounded-xl bg-wash" />)}</div>
+        <div className="mt-16 space-y-3">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-12 rounded-lg bg-wash" />)}</div>
+      </div>
     </div>
-  )
-}
-
-function TabButton({ active, onClick, children }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={
-        'px-4 py-2 text-sm font-medium -mb-px border-b-2 ' +
-        (active
-          ? 'border-ink text-ink'
-          : 'border-transparent text-muted hover:text-ink')
-      }
-    >
-      {children}
-    </button>
   )
 }

@@ -1,21 +1,12 @@
 // The rejected records with their exact reason and the raw record that was kept. "Fix and
 // replay" edits one and runs it through the same loader and rules, in the demo copy.
 import { useState } from 'react'
+import Notice from './Notice.jsx'
+
+const SOURCES = { erp: 'ERP orders', tracking: 'Carrier tracking', invoice: 'Billing / invoices' }
 
 export default function Quarantine({ records, status, busy, onReplay }) {
   const [editing, setEditing] = useState(null) // { key, values }
-
-  if (status.state === 'error') {
-    return (
-      <p className="mt-6 rounded-lg border border-line bg-white p-6 text-sm text-risk">
-        Quarantine unavailable. {status.message}
-      </p>
-    )
-  }
-  if (!records) return <p className="mt-6 text-sm text-muted">Loading quarantine…</p>
-  if (!records.length) {
-    return <p className="mt-6 rounded-lg border border-line bg-white p-6 text-sm text-muted">No quarantined records.</p>
-  }
 
   const open = (r) => setEditing({
     key: r.record_hash,
@@ -23,81 +14,101 @@ export default function Quarantine({ records, status, busy, onReplay }) {
   })
 
   return (
-    <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
-          <tr>
-            <th className="px-4 py-3">Source</th>
-            <th className="px-4 py-3">Reason</th>
-            <th className="px-4 py-3">Raw record</th>
-          </tr>
-        </thead>
-        <tbody>
-          {records.map((r) => (
-            <tr key={r.id} className="border-b border-line/60 align-top last:border-0">
-              <td className="px-4 py-3 font-medium uppercase">{r.source}</td>
-              <td className="px-4 py-3">
-                <span className="rounded bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
-                  {r.reason_code}
-                </span>
-                <span className="mt-1 block text-xs text-muted">{r.reason}</span>
-              </td>
-              <td className="px-4 py-3">
-                <code className="block whitespace-pre-wrap break-all text-xs text-slate-600">
-                  {JSON.stringify(r.record)}
-                </code>
-                {r.fields && editing?.key !== r.record_hash && (
-                  <button
-                    type="button"
-                    onClick={() => open(r)}
-                    disabled={busy}
-                    className="mt-2 rounded-lg border border-line bg-white px-3 py-1 text-xs font-medium hover:bg-slate-50"
-                  >
-                    Fix and replay
-                  </button>
-                )}
-                {editing?.key === r.record_hash && (
-                  <FixForm
-                    record={r}
-                    values={editing.values}
-                    busy={busy}
-                    onChange={(name, value) => setEditing({ ...editing, values: { ...editing.values, [name]: value } })}
-                    onCancel={() => setEditing(null)}
-                    onSubmit={async () => {
-                      if (await onReplay(r, editing.values)) setEditing(null)
-                    }}
-                  />
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <section aria-labelledby="quarantine-title">
+      <h1 id="quarantine-title" className="text-2xl font-medium tracking-tight">Quarantine</h1>
+      <p className="mt-1 max-w-2xl text-sm text-muted">
+        Rows that could not be loaded, each with its exact reason. Nothing is dropped silently.
+        Fixing one replays it through the same loader and rules, in the demo copy only.
+      </p>
+
+      <div className="mt-6">
+        {status.state === 'error' && <Notice error title="Quarantine unavailable.">{status.message}</Notice>}
+        {status.state !== 'error' && !records && <Notice title="Loading quarantine…" />}
+        {status.state !== 'error' && records && !records.length && <Notice title="No quarantined records.">Every row that was read has been loaded.</Notice>}
+      </div>
+
+      {status.state !== 'error' && records && Object.entries(SOURCES).map(([source, label]) => {
+        const rows = records.filter((r) => r.source === source)
+        if (!rows.length) return null
+        return (
+          <section key={source} aria-label={label} className="mb-10">
+            <h2 className="flex justify-between rounded-lg bg-wash px-3 py-2.5 text-sm font-medium">
+              {label}<span className="text-muted tabular-nums">{rows.length} {rows.length === 1 ? 'record' : 'records'}</span>
+            </h2>
+            <ul className="divide-y divide-line">
+              {rows.map((r) => {
+                const isOpen = editing?.key === r.record_hash
+                return (
+                  <li key={r.id} className={'grid gap-x-8 gap-y-3 px-3 py-4 lg:grid-cols-[17rem_1fr_auto] ' + (isOpen ? 'bg-wash/60' : '')}>
+                    <div className="text-sm">
+                      <p className="font-mono text-[13px] font-medium text-risk">{r.reason_code}</p>
+                      {r.reason !== r.reason_code && <p className="mt-1 text-pretty">{r.reason.slice(r.reason_code.length + 1).trim()}</p>}
+                    </div>
+                    {isOpen ? (
+                      <FixForm
+                        record={r}
+                        values={editing.values}
+                        busy={busy}
+                        onChange={(name, value) => setEditing({ ...editing, values: { ...editing.values, [name]: value } })}
+                        onCancel={() => setEditing(null)}
+                        onSubmit={async () => {
+                          if (await onReplay(r, editing.values)) setEditing(null)
+                        }}
+                      />
+                    ) : (
+                      <>
+                        <Raw record={r.record} />
+                        {r.fields && (
+                          <button type="button" onClick={() => open(r)} disabled={busy} className="btn justify-self-start self-start">Fix and replay</button>
+                        )}
+                      </>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )
+      })}
+    </section>
+  )
+}
+
+// Each value is printed exactly as it was received, quotes included.
+function Raw({ record }) {
+  if (record === null || typeof record !== 'object') {
+    return <code className="text-xs break-all">{JSON.stringify(record)}</code>
+  }
+  return (
+    <dl className="flex flex-wrap content-start gap-x-5 gap-y-1.5 font-mono text-xs">
+      {Object.entries(record).map(([name, value]) => (
+        <div key={name} className="flex gap-1.5">
+          <dt className="text-muted">{name}</dt>
+          <dd className="break-all">{JSON.stringify(value)}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
 function FixForm({ record, values, busy, onChange, onCancel, onSubmit }) {
   return (
-    <form className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); onSubmit() }}>
-      {record.fields.map((f) => (
+    <form className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-2 xl:grid-cols-3" onSubmit={(e) => { e.preventDefault(); onSubmit() }}>
+      {record.fields.map((f, i) => (
         <label key={f.name} className="flex flex-col gap-1">
-          <span className="text-xs uppercase tracking-wide text-muted">{f.name}</span>
+          <span className="font-mono text-xs text-muted">{f.name}</span>
           <input
+            autoFocus={i === 0}
             value={values[f.name]}
             maxLength={200}
             onChange={(e) => onChange(f.name, e.target.value)}
-            className="min-w-40 rounded-lg border border-line px-2 py-1 text-sm"
+            className="rounded-lg border border-line-2 bg-panel px-2.5 py-2 text-sm"
           />
         </label>
       ))}
-      <div className="flex gap-2 sm:col-span-2">
-        <button type="submit" disabled={busy} className="rounded-lg bg-ink px-3 py-1 text-sm font-medium text-white disabled:opacity-50">
-          Replay
-        </button>
-        <button type="button" onClick={onCancel} className="rounded-lg border border-line px-3 py-1 text-sm text-muted">
-          Cancel
-        </button>
+      <div className="flex gap-2 sm:col-span-full">
+        <button type="submit" disabled={busy} className="btn btn-primary">{busy ? 'Replaying…' : 'Replay'}</button>
+        <button type="button" onClick={onCancel} className="btn">Cancel</button>
       </div>
     </form>
   )
