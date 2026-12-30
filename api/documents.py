@@ -69,6 +69,16 @@ def delivered_at(order):
 
 # ---------- root causes ----------
 
+def longest_silence(order, as_of):
+    """The two neighbouring points (name, time) with the longest gap between them, or None."""
+    points = [(e["status"], e["event_ts"]) for e in order["events"]]
+    if not delivered_at(order):  # the silence since the last event counts too
+        points.append(("the report date", as_of))
+    if len(points) < 2:
+        return None
+    return max(zip(points, points[1:]), key=lambda p: p[1][1] - p[0][1])
+
+
 def sla_cause(order, as_of):
     """What went wrong, from the timestamps only."""
     promised, events = order["promised_at"], order["events"]
@@ -78,11 +88,9 @@ def sla_cause(order, as_of):
         lines.append(f"The shipment arrived {hours(done - promised)} late.")
     else:
         lines.append(f"The shipment has not arrived. It is {hours(as_of - promised)} late.")
-    points = [(e["status"], e["event_ts"]) for e in events]
-    if not done:  # the silence since the last event counts too
-        points.append(("the report date", as_of))
-    if len(points) > 1:
-        a, b = max(zip(points, points[1:]), key=lambda p: p[1][1] - p[0][1])
+    silence = longest_silence(order, as_of)
+    if silence:
+        a, b = silence
         lines.append(f"The longest silence was {hours(b[1] - a[1])}, between {a[0]} and {b[0]}.")
     delay = next((e for e in events if e["status"] == "Delayed"), None)
     if delay:
@@ -132,6 +140,80 @@ def root_causes_doc(conn):
              f"These are the three single exceptions with the most money at risk, as of {when(as_of)}. "
              f"Written by `python -m api.documents`. Do not edit by hand.\n")
     return "\n\n".join([intro.rstrip()] + [root_cause(e, load_order(conn, e["order_id"])) for e in top]) + "\n"
+
+
+# ---------- root causes for the web page ----------
+# The same facts as root-causes.md, as fields instead of text. Every figure is formatted here;
+# the page only places them. Positions on the timeline are percentages of the shown time span.
+
+def root_cause_view(rank, exception, order):
+    if exception["exception_type"] != "sla_breach":
+        raise ValueError(f"no root cause template for {exception['reason']}")
+    as_of, promised = exception["as_of"], order["promised_at"]
+    done = delivered_at(order)
+    end = done or as_of
+
+    points = [(e["status"], e["event_ts"], "delivered" if e["status"] == "Delivered" else "event")
+              for e in order["events"]]
+    points.append(("Promised", promised, "promised"))
+    if not done:
+        points.append(("Report date", as_of, "as_of"))
+    start, stop = min(p[1] for p in points), max(p[1] for p in points)
+    span = (stop - start).total_seconds() or 1
+
+    def pos(ts):
+        return round(100 * (ts - start).total_seconds() / span, 2)
+
+    marks = sorted(({"label": label, "at": when(ts), "pos": pos(ts), "kind": kind} for label, ts, kind in points),
+                   key=lambda m: m["pos"])
+    silence = longest_silence(order, as_of)
+
+    facts = [{"label": "Promised", "value": when(promised)},
+             {"label": "Delivered", "value": when(done) if done else "Not delivered",
+              "note": None if done else f"As of {when(as_of)}"}]
+    contracted = order["contracted_rate_cents"]
+    facts.append({"label": "Contracted amount",
+                  "value": usd(contracted) if contracted is not None else "None on record"})
+    charges = [i for i in order["invoices"] if i["kind"] == "charge"]
+    facts += [{"label": "Invoiced", "value": usd(i["amount_cents"]), "note": i["invoice_id"]} for i in charges]
+    if not charges:
+        facts.append({"label": "Invoiced", "value": "Nothing yet"})
+    facts += [{"label": "Refund claim", "value": usd(i["amount_cents"]),
+               "note": f"{i['invoice_id']}, dated {day(i['invoiced_at'])}. The report does not use refund claims yet."}
+              for i in order["invoices"] if i["kind"] == "refund_claim"]
+    facts.append({"label": "Order value", "value": usd(order["order_value_cents"])})
+
+    return {
+        "rank": rank,
+        "order_id": order["order_id"],
+        "delivered": bool(done),
+        "headline": "Late delivery" if done else "Late, not delivered",
+        "penalty": usd(exception["counted_cents"]),
+        "late_by": hours(end - promised),
+        "carrier": order["carrier"] or "Unassigned",
+        "tier": order["tier"],
+        "story": sla_cause(order, as_of),
+        "timeline": {
+            "marks": marks,
+            "late": {"from": pos(promised), "to": pos(end)},
+            "silence": silence and {"from": pos(silence[0][1]), "to": pos(silence[1][1]),
+                                    "label": f"{hours(silence[1][1] - silence[0][1])} silent",
+                                    "between": f"{silence[0][0]} to {silence[1][0]}"},
+        },
+        "facts": facts,
+    }
+
+
+def root_causes_view(conn):
+    """The top 3 exceptions for the web page, or None before the report is built."""
+    top = top_exceptions(conn, limit=3)
+    if not top:
+        return None
+    return {
+        "as_of": when(top[0]["as_of"]),
+        "total": usd(sum(e["counted_cents"] for e in top)),
+        "causes": [root_cause_view(n, e, load_order(conn, e["order_id"])) for n, e in enumerate(top, 1)],
+    }
 
 
 # ---------- emails ----------

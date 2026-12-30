@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from api import demo as demo_data
 from api.dashboard import TYPE_LABELS, dashboard, exception_detail
 from api.db import get_connection, get_direct_connection
+from api.documents import root_causes_view
 
 ROOT = Path(__file__).resolve().parent
 log = logging.getLogger(__name__)
@@ -126,6 +127,16 @@ def api_demo_reset():
     with _db(NOT_SAVED, demo=True) as conn:
         demo_data.reset(conn)
     return {"reset": True}
+
+
+@app.get("/api/root-causes")
+def api_root_causes():
+    """The top 3 exceptions by money, with what happened. Always the real data."""
+    with _db("The root causes could not be read from the database.") as conn:
+        data = root_causes_view(conn)
+    if data is None:
+        raise HTTPException(503, "The report is not built yet. Run: python -m api.report")
+    return data
 
 
 @app.get("/docs/root-causes.md")
