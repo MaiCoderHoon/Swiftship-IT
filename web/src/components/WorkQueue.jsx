@@ -1,14 +1,49 @@
 // The work queue, already sorted by money at risk on the server. Money comes first in each
 // row because it decides what to open next. On a phone each row becomes a small block.
+import { useEffect, useRef } from 'react'
+import { EASE_OUT, EASE_SNAPPY, runMotion } from '../gsap.js'
 import Notice from './Notice.jsx'
 import { TypeIcon } from './Icons.jsx'
 
 const DONE = { approve: 'Approved', resolve: 'Resolved', escalate: 'Escalated' }
 
 export default function WorkQueue({ queue, selectedId, onSelect, lastAction, focus, onClearFocus, tierPicked }) {
+  const sectionRef = useRef(null)
   const firstUnpriced = queue.find((r) => !r.priced)
+
+  // Scroll-triggered stagger for queue rows and their coral risk bars.
+  useEffect(() => runMotion(sectionRef.current, (gsap) => {
+    const rows = gsap.utils.toArray('[data-queue-row]')
+    if (!rows.length) return
+    gsap.from(rows.slice(0, 18), {
+      opacity: 0,
+      y: 12,
+      duration: 0.35,
+      stagger: 0.025,
+      ease: EASE_SNAPPY,
+      clearProps: 'transform',
+      scrollTrigger: {
+        trigger: sectionRef.current,
+        start: 'top 88%',
+        once: true,
+      },
+    })
+    gsap.from('[data-queue-bar]', {
+      scaleX: 0,
+      transformOrigin: 'right center',
+      duration: 0.5,
+      stagger: 0.025,
+      ease: EASE_OUT,
+      scrollTrigger: {
+        trigger: sectionRef.current,
+        start: 'top 85%',
+        once: true,
+      },
+    })
+  }), [queue.length, focus?.reason])
+
   return (
-    <section aria-labelledby="queue-title">
+    <section ref={sectionRef} aria-labelledby="queue-title">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <h2 id="queue-title" className="text-2xl font-medium tracking-tight">Work queue</h2>
@@ -50,13 +85,14 @@ export default function WorkQueue({ queue, selectedId, onSelect, lastAction, foc
                   </td></tr>
                 ),
                 <tr
+                  data-queue-row
                   key={row.id}
                   onClick={() => onSelect(row.id)}
                   className={'group cursor-pointer border-b border-line transition-colors hover:bg-wash ' + (selectedId === row.id ? 'bg-wash' : '')}
                 >
                   <td className="td text-right tabular-nums">
                     <span className={row.priced ? 'text-base font-medium' : 'text-muted'}>{row.at_risk}</span>
-                    {row.priced && <span aria-hidden="true" className="mt-1 ml-auto block h-1 rounded-full bg-coral" style={{ width: `${row.weight}%` }} />}
+                    {row.priced && <span data-queue-bar aria-hidden="true" className="mt-1 ml-auto block h-1 rounded-full bg-coral" style={{ width: `${row.weight}%` }} />}
                   </td>
                   <td className="td pl-6">
                     {/* The row is clickable for the mouse; this button is the keyboard and screen reader way in. */}
@@ -83,7 +119,7 @@ export default function WorkQueue({ queue, selectedId, onSelect, lastAction, foc
 
           <ul className="mt-4 divide-y divide-line border-y border-line md:hidden">
             {queue.map((row) => (
-              <li key={row.id}>
+              <li data-queue-row key={row.id}>
                 <button type="button" onClick={() => onSelect(row.id)} className="block w-full py-3.5 text-left text-sm">
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="font-mono text-[13px] font-medium">{row.order_id}</span>

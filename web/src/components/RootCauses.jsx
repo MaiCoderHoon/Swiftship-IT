@@ -1,11 +1,64 @@
 // Part C on the page: the three exceptions with the most money at risk, and what happened.
 // The same facts as docs/root-causes.md. Every figure, date and timeline position arrives
 // from the server; this page only places them.
-import { motion } from 'motion/react'
+import { useEffect, useRef } from 'react'
+import { EASE_OUT, EASE_SNAPPY, runMotion } from '../gsap.js'
 import { TypeIcon } from './Icons.jsx'
 import Notice from './Notice.jsx'
 
 export default function RootCauses({ data, status, demo, onRetry }) {
+  const rootRef = useRef(null)
+
+  useEffect(() => {
+    if (!data?.causes?.length) return undefined
+    return runMotion(rootRef.current, (gsap) => {
+      const tl = gsap.timeline({ defaults: { ease: EASE_OUT } })
+      tl.from('[data-rc-head]', { opacity: 0, y: 12, duration: 0.4 })
+        .from('[data-rc-total]', { opacity: 0, y: 16, duration: 0.45 }, '-=0.25')
+        .from('[data-rc-chip]', { opacity: 0, y: 10, stagger: 0.06, duration: 0.35, ease: EASE_SNAPPY }, '-=0.2')
+
+      // Each cause card reveals in order: immediate for cards in view, scroll-triggered below.
+      gsap.utils.toArray('[data-rc-card]').forEach((card, i) => {
+        const inView = card.getBoundingClientRect().top < window.innerHeight * 0.92
+        const cardTl = gsap.timeline({
+          defaults: { ease: EASE_OUT },
+          scrollTrigger: inView ? undefined : { trigger: card, start: 'top 88%', once: true },
+          delay: inView ? 0.12 + i * 0.1 : 0,
+        })
+        cardTl.from(card, { opacity: 0, y: 18, duration: 0.4, clearProps: 'opacity,transform' })
+          .from(card.querySelectorAll('[data-rc-dot]'), {
+            scale: 0,
+            duration: 0.25,
+            stagger: 0.05,
+            ease: 'back.out(1.7)',
+            clearProps: 'transform',
+          }, '-=0.18')
+          .from(card.querySelectorAll('[data-rc-silence]'), {
+            scaleX: 0,
+            transformOrigin: 'left center',
+            duration: 0.5,
+            ease: EASE_OUT,
+            clearProps: 'transform',
+          }, '-=0.15')
+          .from(card.querySelectorAll('[data-rc-late]'), {
+            scaleX: 0,
+            transformOrigin: 'left center',
+            duration: 0.4,
+            ease: EASE_OUT,
+            clearProps: 'transform',
+          }, '-=0.25')
+          .from(card.querySelectorAll('[data-rc-fact]'), {
+            opacity: 0,
+            x: 8,
+            stagger: 0.035,
+            duration: 0.28,
+            ease: EASE_SNAPPY,
+            clearProps: 'opacity,transform',
+          }, '-=0.4')
+      })
+    })
+  }, [data?.causes?.length])
+
   if (status.state === 'error') {
     return (
       <Notice error title="The root causes could not be loaded."
@@ -15,9 +68,9 @@ export default function RootCauses({ data, status, demo, onRetry }) {
   if (!data) return <Skeleton />
 
   return (
-    <div>
+    <div ref={rootRef}>
       <header className="flex flex-wrap items-end justify-between gap-6">
-        <div className="max-w-2xl">
+        <div data-rc-head className="max-w-2xl">
           <p className="flex items-center gap-2 text-sm font-medium text-muted">
             <TypeIcon type="sla_breach" /> Diagnosis
           </p>
@@ -27,7 +80,7 @@ export default function RootCauses({ data, status, demo, onRetry }) {
             template filled in from the database, with no LLM, and every figure is checked against it.
           </p>
         </div>
-        <div className="text-right">
+        <div data-rc-total className="text-right">
           <p className="flex items-center justify-end gap-2 text-sm font-medium">
             <span aria-hidden="true" className="size-2 rounded-full bg-coral" /> Top 3 penalties
           </p>
@@ -43,7 +96,7 @@ export default function RootCauses({ data, status, demo, onRetry }) {
 
       <nav aria-label="Top 3 exceptions" className="mt-8 grid gap-3 sm:grid-cols-3">
         {data.causes.map((c) => (
-          <button key={c.order_id} type="button"
+          <button data-rc-chip key={c.order_id} type="button"
             onClick={() => document.getElementById(c.order_id)?.scrollIntoView({ behavior: 'smooth' })}
             className="group flex items-center justify-between gap-3 rounded-xl border border-line bg-wash px-4 py-3 transition-colors hover:border-line-2 hover:bg-panel">
             <span className="flex items-center gap-3">
@@ -56,7 +109,7 @@ export default function RootCauses({ data, status, demo, onRetry }) {
       </nav>
 
       <div className="mt-8 space-y-6">
-        {data.causes.map((c, i) => <Cause key={c.order_id} cause={c} index={i} />)}
+        {data.causes.map((c) => <Cause key={c.order_id} cause={c} />)}
       </div>
 
       <p className="mt-8 flex flex-wrap items-center justify-between gap-3 text-xs leading-relaxed text-muted">
@@ -69,14 +122,12 @@ export default function RootCauses({ data, status, demo, onRetry }) {
   )
 }
 
-function Cause({ cause: c, index }) {
+function Cause({ cause: c }) {
   return (
-    <motion.article
+    <article
+      data-rc-card
       id={c.order_id}
       aria-labelledby={`${c.order_id}-title`}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: index * 0.08, ease: 'easeOut' }}
       className="scroll-mt-6 overflow-hidden rounded-2xl border border-line bg-panel"
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-wash/60 px-5 py-5 sm:px-6">
@@ -111,7 +162,7 @@ function Cause({ cause: c, index }) {
           <h3 className="text-xs font-medium tracking-wider text-muted uppercase">The records</h3>
           <dl className="mt-1 divide-y divide-line">
             {c.facts.map((f, i) => (
-              <div key={i} className="flex items-start justify-between gap-4 py-2.5">
+              <div data-rc-fact key={i} className="flex items-start justify-between gap-4 py-2.5">
                 <dt className="text-sm">
                   {f.label}
                   {f.note && <span className="block text-xs leading-relaxed text-muted">{f.note}</span>}
@@ -122,7 +173,7 @@ function Cause({ cause: c, index }) {
           </dl>
         </div>
       </div>
-    </motion.article>
+    </article>
   )
 }
 
@@ -152,7 +203,7 @@ function Timeline({ timeline, lateBy }) {
         <Track promised={promised}>
           <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-line-2" />
           {marks.map((m, i) => (
-            <span key={i} title={`${m.label}, ${m.at}`}
+            <span data-rc-dot key={i} title={`${m.label}, ${m.at}`}
               className={'absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-panel ' + DOT[m.kind]}
               style={{ left: `${m.pos}%` }} />
           ))}
@@ -161,17 +212,15 @@ function Timeline({ timeline, lateBy }) {
         {silence && <Lane label="Longest silence" sub={silence.label.replace(' silent', '')} />}
         {silence && (
           <Track promised={promised}>
-            <motion.div className="absolute inset-y-1 origin-left rounded-full border border-amber-2 bg-amber"
-              style={bar(silence.from, silence.to)}
-              initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.6, delay: 0.25, ease: 'easeOut' }} />
+            <div data-rc-silence className="absolute inset-y-1 origin-left rounded-full border border-amber-2 bg-amber"
+              style={bar(silence.from, silence.to)} />
           </Track>
         )}
 
         <Lane label="Late" sub={lateBy} />
         <Track promised={promised}>
-          <motion.div className="absolute inset-y-1 origin-left rounded-full bg-coral"
-            style={bar(late.from, late.to)}
-            initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, delay: 0.5, ease: 'easeOut' }} />
+          <div data-rc-late className="absolute inset-y-1 origin-left rounded-full bg-coral"
+            style={bar(late.from, late.to)} />
         </Track>
 
         <span />

@@ -1,12 +1,28 @@
 // The rejected records with their exact reason and the raw record that was kept. "Fix and
 // replay" edits one and runs it through the same loader and rules, in the demo copy.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { EASE_OUT, runMotion } from '../gsap.js'
 import Notice from './Notice.jsx'
 
 const SOURCES = { erp: 'ERP orders', tracking: 'Carrier tracking', invoice: 'Billing / invoices' }
 
 export default function Quarantine({ records, status, busy, onReplay }) {
   const [editing, setEditing] = useState(null) // { key, values }
+  const rootRef = useRef(null)
+
+  useEffect(() => {
+    if (!records?.length) return undefined
+    return runMotion(rootRef.current, (gsap) => {
+      gsap.from('[data-q-group]', {
+        opacity: 0,
+        y: 14,
+        stagger: 0.08,
+        duration: 0.4,
+        ease: EASE_OUT,
+        clearProps: 'transform',
+      })
+    })
+  }, [records?.length])
 
   const open = (r) => setEditing({
     key: r.record_hash,
@@ -14,7 +30,7 @@ export default function Quarantine({ records, status, busy, onReplay }) {
   })
 
   return (
-    <section aria-labelledby="quarantine-title">
+    <section ref={rootRef} aria-labelledby="quarantine-title">
       <h1 id="quarantine-title" className="text-2xl font-medium tracking-tight">Quarantine</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
         Rows that could not be loaded, each with its exact reason. Nothing is dropped silently.
@@ -31,7 +47,7 @@ export default function Quarantine({ records, status, busy, onReplay }) {
         const rows = records.filter((r) => r.source === source)
         if (!rows.length) return null
         return (
-          <section key={source} aria-label={label} className="mb-10">
+          <section data-q-group key={source} aria-label={label} className="mb-10">
             <h2 className="flex justify-between rounded-lg bg-wash px-3 py-2.5 text-sm font-medium">
               {label}<span className="text-muted tabular-nums">{rows.length} {rows.length === 1 ? 'record' : 'records'}</span>
             </h2>

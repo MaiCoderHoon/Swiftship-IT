@@ -1,22 +1,33 @@
 // The frame: where you are, and which data you are looking at. The data card turns lime in
 // the demo copy, so demo figures can never be mistaken for the real ones.
+import { useEffect, useRef } from 'react'
+import { EASE_OUT, runMotion } from '../gsap.js'
 import { Logo } from './Icons.jsx'
 
 export default function Sidebar({ tab, onTab, counts, view, onView, asOf, busy, onFeed, onReset }) {
+  const asideRef = useRef(null)
   const tabs = [
     ['queue', 'Control tower', null],
     ['quarantine', 'Quarantine', counts.quarantined],
     ['causes', 'Root causes', null],
     ['actions', 'Action log', counts.actions],
   ]
+
+  useEffect(() => runMotion(asideRef.current, (gsap) => {
+    const tl = gsap.timeline({ defaults: { ease: EASE_OUT, clearProps: 'opacity,transform' } })
+    tl.from('[data-sb-brand]', { opacity: 0.2, y: -6, duration: 0.28 })
+      .from('[data-sb-nav] button', { opacity: 0.2, x: -8, stagger: 0.035, duration: 0.25 }, '-=0.18')
+      .from('[data-sb-card]', { opacity: 0.2, y: 10, duration: 0.3 }, '-=0.15')
+  }), [])
+
   return (
-    <aside className="on-forest flex flex-col gap-4 rounded-2xl bg-forest p-4 text-panel lg:sticky lg:top-3 lg:h-[calc(100vh-1.5rem)] lg:gap-8 lg:overflow-y-auto">
-      <div role="img" aria-label="SwiftShip" className="flex items-center gap-2 px-1 lg:pt-2">
+    <aside ref={asideRef} className="on-forest flex flex-col gap-4 rounded-2xl bg-forest p-4 text-panel lg:sticky lg:top-3 lg:h-[calc(100vh-1.5rem)] lg:gap-8 lg:overflow-y-auto">
+      <div data-sb-brand role="img" aria-label="SwiftShip" className="flex items-center gap-2 px-1 lg:pt-2">
         <Logo top="fill-white" bottom="fill-lime" className="size-9" />
         <span aria-hidden="true" className="text-lg font-extrabold tracking-[0.05em] text-white">SWIFTSHIP</span>
       </div>
 
-      <nav aria-label="Main" className="flex gap-1 lg:flex-col">
+      <nav data-sb-nav aria-label="Main" className="flex gap-1 lg:flex-col">
         {tabs.map(([key, label, count]) => (
           <button
             key={key}
@@ -45,6 +56,7 @@ function DataCard({ view, onView, asOf, busy, onFeed, onReset }) {
     (demo ? 'border-forest/40 hover:bg-forest/10' : 'border-forest-3 hover:bg-forest-3/60')
   return (
     <section
+      data-sb-card
       aria-label="Data shown"
       className={'rounded-xl p-3 transition-colors sm:max-lg:grid sm:max-lg:grid-cols-[11rem_1fr_auto] sm:max-lg:items-center sm:max-lg:gap-x-4 lg:mt-auto ' + (demo ? 'bg-lime text-forest [&_:focus-visible]:outline-forest' : 'bg-forest-2')}
     >

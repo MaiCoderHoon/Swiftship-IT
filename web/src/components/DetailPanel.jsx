@@ -2,11 +2,13 @@
 // proof, which is the three systems side by side. The server decides which fields disagree;
 // this panel only paints the marked ones. On a phone the three columns stack.
 import { useEffect, useRef, useState } from 'react'
+import { EASE_OUT, EASE_SNAPPY, runMotion } from '../gsap.js'
 import Notice from './Notice.jsx'
 import { TypeIcon } from './Icons.jsx'
 
 export default function DetailPanel({ open, row, detail, status, position, onStep, lastAction, onClose, onAction }) {
   const dialog = useRef(null)
+  const contentRef = useRef(null)
 
   // The browser's own dialog keeps the focus inside, closes on Escape and gives the focus back.
   useEffect(() => {
@@ -16,6 +18,31 @@ export default function DetailPanel({ open, row, detail, status, position, onSte
     }
     if (!open && dialog.current.open) dialog.current.close()
   }, [open])
+
+  // Stagger the summary cards, the 3 system columns, and softly pulse mismatched fields once.
+  useEffect(() => {
+    if (!open || !detail) return undefined
+    return runMotion(contentRef.current, (gsap) => {
+      const tl = gsap.timeline({ defaults: { ease: EASE_OUT } })
+      tl.from('[data-detail-summary] > div', {
+        opacity: 0,
+        y: 12,
+        stagger: 0.06,
+        duration: 0.35,
+      })
+      .from('[data-detail-cols] > section', {
+        opacity: 0,
+        y: 16,
+        stagger: 0.07,
+        duration: 0.4,
+      }, '-=0.18')
+      .fromTo('[data-detail-cols] .mismatch',
+        { filter: 'brightness(0.94)' },
+        { filter: 'brightness(1)', duration: 0.45, stagger: 0.04, ease: EASE_SNAPPY, repeat: 1, yoyo: true, clearProps: 'filter' },
+        '-=0.15'
+      )
+    })
+  }, [open, detail?.id])
 
   const head = detail || row // the queue row fills the header while the records load
   const step = (by) => { onStep(by); dialog.current.querySelector('[data-scroll]')?.scrollTo(0, 0) }
@@ -73,8 +100,8 @@ export default function DetailPanel({ open, row, detail, status, position, onSte
             {status.state === 'error' && <div className="mt-8"><Notice error title="These records could not be opened.">{status.message}</Notice></div>}
 
             {detail && (
-              <>
-                <div className="mt-7 grid gap-x-8 gap-y-5 rounded-xl bg-wash p-5 text-sm md:grid-cols-3">
+              <div ref={contentRef}>
+                <div data-detail-summary className="mt-7 grid gap-x-8 gap-y-5 rounded-xl bg-wash p-5 text-sm md:grid-cols-3">
                   <Answer title="Why it was flagged">{detail.rule}</Answer>
                   <Answer title="What the money is">{detail.money_basis}</Answer>
                   <Answer title="What to do"><span className="font-medium">{detail.fix}</span></Answer>
@@ -84,12 +111,12 @@ export default function DetailPanel({ open, row, detail, status, position, onSte
                   <h3 className="font-medium">What each system says</h3>
                   <p className="text-xs text-muted"><span className="mismatch mr-1.5 inline-block rounded px-2 font-medium text-amber-ink">≠</span>marks the fields behind the flag</p>
                 </div>
-                <div className="mt-3 grid divide-y divide-line rounded-xl border border-line-2 md:grid-cols-3 md:divide-x md:divide-y-0">
+                <div data-detail-cols className="mt-3 grid divide-y divide-line rounded-xl border border-line-2 md:grid-cols-3 md:divide-x md:divide-y-0">
                   <ErpColumn erp={detail.erp} />
                   <TrackingColumn tracking={detail.tracking} />
                   <InvoiceColumn invoice={detail.invoice} />
                 </div>
-              </>
+              </div>
             )}
           </div>
 

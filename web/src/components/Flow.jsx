@@ -4,8 +4,9 @@
 //
 // The drawings between the rows use a 1000-wide canvas stretched to fit, so the middle of
 // column i of n is always at the same place, whatever the screen width.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
+import { EASE_OUT, EASE_SNAPPY, runMotion } from '../gsap.js'
 import { TypeIcon } from './Icons.jsx'
 
 const WIDTH = 1000
@@ -14,20 +15,74 @@ const RIBBON = 2.4 // canvas units per percent of the money at risk
 
 export default function Flow({ flow, activeType, activeReason, onType, onFix, onOpen }) {
   const [hot, setHot] = useState(null) // the exception type under the pointer
+  const rootRef = useRef(null)
   const lit = hot || activeType
   const dim = (type) => lit && lit !== type
 
+  // Choreographed top-to-bottom GSAP flow: systems -> connectors -> bars -> ribbons -> top fixes.
+  useEffect(() => runMotion(rootRef.current, (gsap) => {
+    const tl = gsap.timeline({ defaults: { ease: EASE_OUT } })
+
+    tl.from('[data-flow-system]', {
+      opacity: 0,
+      y: -10,
+      stagger: 0.06,
+      duration: 0.35,
+    })
+
+    // Draw the connector curves from their actual SVG length.
+    const connectors = gsap.utils.toArray('[data-flow-connector]')
+    connectors.forEach((path) => {
+      const len = path.getTotalLength()
+      gsap.set(path, { strokeDasharray: len, strokeDashoffset: len })
+    })
+    tl.to(connectors, {
+      strokeDashoffset: 0,
+      duration: 0.55,
+      stagger: 0.025,
+      ease: EASE_SNAPPY,
+      clearProps: 'strokeDasharray,strokeDashoffset',
+    }, '-=0.22')
+
+    // Grow each exception bar upward in a crisp wave.
+    tl.from('[data-flow-bar]', {
+      scaleY: 0,
+      transformOrigin: 'bottom center',
+      duration: 0.45,
+      stagger: { each: 0.012, from: 'start' },
+      ease: 'power3.out',
+      clearProps: 'transform',
+    }, '-=0.38')
+
+    // Reveal the lime ribbons sweeping down into the top 3 fixes.
+    tl.from('[data-flow-ribbons]', {
+      clipPath: 'inset(0 0 100% 0)',
+      duration: 0.55,
+      ease: EASE_OUT,
+      clearProps: 'clipPath',
+    }, '-=0.25')
+
+    // Land the top 3 fix cards.
+    tl.from('[data-flow-fix]', {
+      opacity: 0,
+      y: 18,
+      duration: 0.45,
+      stagger: 0.08,
+      ease: EASE_OUT,
+    }, '-=0.3')
+  }), [flow.fixes.length, flow.types.length])
+
   return (
-    <section aria-label="Where the money comes from, and what to fix">
+    <section ref={rootRef} aria-label="Where the money comes from, and what to fix">
       <ol className="hidden grid-cols-3 lg:grid">
-        {flow.systems.map((s) => <li key={s.key} className="text-center text-sm font-medium">{s.label}</li>)}
+        {flow.systems.map((s) => <li data-flow-system key={s.key} className="text-center text-sm font-medium">{s.label}</li>)}
       </ol>
-      <svg viewBox={`0 0 ${WIDTH} 48`} preserveAspectRatio="none" aria-hidden="true" className="flow-1 mt-1.5 hidden h-12 w-full lg:block">
+      <svg viewBox={`0 0 ${WIDTH} 48`} preserveAspectRatio="none" aria-hidden="true" className="mt-1.5 hidden h-12 w-full lg:block">
         {flow.types.flatMap((t, i) => (flow.reads[t.type] || []).map((key) => {
           const from = middle(flow.systems.findIndex((s) => s.key === key), flow.systems.length)
           const to = middle(i, flow.types.length)
           return (
-            <path key={t.type + key} d={`M${from} 0 C${from} 30 ${to} 18 ${to} 48`} fill="none" vectorEffect="non-scaling-stroke"
+            <path data-flow-connector key={t.type + key} d={`M${from} 0 C${from} 30 ${to} 18 ${to} 48`} fill="none" vectorEffect="non-scaling-stroke"
               className={'transition-opacity ' + (lit === t.type ? 'marching stroke-ink' : 'stroke-line-2') + (dim(t.type) ? ' opacity-40' : '')} />
           )
         }))}
@@ -72,7 +127,7 @@ export default function Flow({ flow, activeType, activeReason, onType, onFix, on
         {flow.fixes.map((f) => {
           const first = f.rank === 1
           return (
-            <li key={f.reason} className={first ? 'on-forest' : ''}>
+            <li data-flow-fix key={f.reason} className={first ? 'on-forest' : ''}>
               <button
                 type="button"
                 onClick={() => onFix(f)}
@@ -106,11 +161,12 @@ function Bars({ items, onOpen, faded }) {
   const [over, setOver] = useState(null)
   return (
     <div className="relative" aria-hidden="true" onMouseLeave={() => setOver(null)}>
-      <div className={'flow-2 flex h-16 items-end justify-center px-2 transition-opacity sm:h-28 ' + (faded ? 'opacity-35' : '')}>
+      <div className={'flex h-16 items-end justify-center px-2 transition-opacity sm:h-28 ' + (faded ? 'opacity-35' : '')}>
         {items.map((x) => (
           <div key={x.id} onMouseEnter={() => setOver(x)} onClick={() => onOpen(x.id)}
             className="group flex h-full max-w-3.5 flex-1 cursor-pointer items-end px-px sm:px-[1.5px]">
             <div
+              data-flow-bar
               style={{ height: x.priced ? `${x.weight}%` : '14%' }}
               className={'w-full rounded-t-[3px] transition-colors ' + (x.priced ? 'min-h-0.5 bg-coral group-hover:bg-ink' : 'hatch group-hover:border-ink')}
             />
@@ -130,7 +186,7 @@ function Bars({ items, onOpen, faded }) {
 // A ribbon is as wide as its fix's part of all money at risk, on one scale for all of them.
 function Ribbons({ flow, dim }) {
   return (
-    <svg viewBox={`0 0 ${WIDTH} 64`} preserveAspectRatio="none" aria-hidden="true" className="flow-3 hidden h-16 w-full lg:block">
+    <svg data-flow-ribbons viewBox={`0 0 ${WIDTH} 64`} preserveAspectRatio="none" aria-hidden="true" className="hidden h-16 w-full lg:block">
       {flow.types.flatMap((t, i) => {
         const fixes = flow.fixes.filter((f) => f.type === t.type)
         // Ribbons of one type leave side by side, centred under it.
