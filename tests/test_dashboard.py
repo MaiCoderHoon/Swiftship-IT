@@ -155,6 +155,22 @@ def test_no_exception_detail_says_cents(conn):
 
 
 @needs_db
+def test_no_exception_detail_has_a_clock_duration(conn):
+    """Durations read in plain words ('3 days and 17 hours'), never as HH:MM:SS."""
+    details = [r[0] for r in conn.execute("SELECT detail FROM exceptions").fetchall()]
+    offenders = [d for d in details if re.search(r"\d{1,2}:\d{2}:\d{2}", d)]
+    assert offenders == [], offenders
+
+
+@needs_db
+def test_late_detail_reads_in_plain_words(conn):
+    one = conn.execute("SELECT detail FROM exceptions WHERE reason='late_delivered'"
+                       " ORDER BY counted_cents DESC LIMIT 1").fetchone()[0]
+    assert not re.search(r"\d{1,2}:\d{2}:\d{2}", one)
+    assert re.search(r"\d+ (hour|day)s?", one), one
+
+
+@needs_db
 def test_overcharge_detail_shows_dollars(conn):
     one = conn.execute("SELECT detail FROM exceptions WHERE reason='above_contract' LIMIT 1").fetchone()[0]
     assert "cent" not in one.lower()

@@ -43,6 +43,19 @@ def penalty_cents(order_value_cents, pct) -> int:
     return int((Decimal(order_value_cents) * pct / 100).quantize(Decimal("1"), ROUND_HALF_UP))
 
 
+def human_duration(delta) -> str:
+    """A timedelta in plain words: '19 hours', '1 day and 8 hours', '3 days and 17 hours'.
+    Display only; seconds are dropped. No calculation depends on this."""
+    minutes = int(delta.total_seconds() // 60)
+    days, rem = divmod(minutes, 1440)
+    hours, mins = divmod(rem, 60)
+    parts = []
+    for n, unit in ((days, "day"), (hours, "hour"), (mins, "minute")):
+        if n:
+            parts.append(f"{n} {unit}" + ("s" if n != 1 else ""))
+    return " and ".join(parts) if parts else "less than a minute"
+
+
 def find_exceptions(orders, events, invoices, as_of, penalty_pct=None):
     """Pure function, no database. Returns a list of dicts, one per exception.
 
@@ -92,14 +105,14 @@ def find_exceptions(orders, events, invoices, as_of, penalty_pct=None):
             if delivered and delivered[0]["event_ts"] > o["promised_at"]:
                 late = delivered[0]["event_ts"] - o["promised_at"]
                 add("sla_breach", "late_delivered", o["order_id"], penalty,
-                    f"{o['tier']}: delivered {late} after the promised time", o)
+                    f"{o['tier']}: delivered {human_duration(late)} after the promised time", o)
             elif not delivered and as_of > o["promised_at"]:
                 add("sla_breach", "late_undelivered", o["order_id"], penalty,
-                    f"{o['tier']}: not delivered, promised time passed {as_of - o['promised_at']} ago", o)
+                    f"{o['tier']}: not delivered, promised time passed {human_duration(as_of - o['promised_at'])} ago", o)
             if not delivered and evs and evs[-1]["status"] in IN_TRANSIT and as_of - evs[-1]["event_ts"] > timedelta(hours=STALL_HOURS):
                 add("stalled_shipment", "no_update_48h", o["order_id"], value,
                     f"last update {evs[-1]['status']} at {evs[-1]['event_ts']:%Y-%m-%d %H:%M}, "
-                    f"{as_of - evs[-1]['event_ts']} ago", o)
+                    f"{human_duration(as_of - evs[-1]['event_ts'])} ago", o)
 
     # ---- per invoice: each invoice gets at most one exception, so it is counted once ----
     for inv in invoices:
