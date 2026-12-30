@@ -11,7 +11,7 @@ def get_connection():
     url = os.environ.get("DATABASE_URL")
     if not url:
         raise RuntimeError("DATABASE_URL is not set. Copy env.example to .env and fill it in.")
-    return psycopg.connect(url)
+    return psycopg.connect(url, connect_timeout=10)  # fail instead of hanging if the database is down
 
 
 if __name__ == "__main__":

@@ -1,0 +1,11 @@
+# Not uploaded to Vercel. The live app needs only app.py, api/, public/, docs/ and requirements.txt.
+.env
+.env.*
+.venv
+.claude
+.gstack
+.pytest_cache
+__pycache__
+data
+scripts
+tests
