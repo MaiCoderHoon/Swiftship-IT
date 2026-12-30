@@ -11,6 +11,7 @@ Filters (see docs/designs/live-dashboard.md, decision 3):
   - carrier and tier change every figure except the quarantined count.
   - exception type changes the money cards and the work queue only.
 """
+from api.reconcile import STALL_HOURS, TOLERANCE_PCT
 from api.report import FIX_TEXT, usd
 
 TYPE_LABELS = {
@@ -21,6 +22,26 @@ TYPE_LABELS = {
 }
 # In-transit statuses, as in reconcile.py. Kept here only to name the last event in a detail view.
 IN_TRANSIT = ("InTransit", "OutForDelivery", "Delayed")
+
+# Why each reason is flagged, and what its money figure means. These describe the rules in
+# reconcile.py (see docs/part-b-notes.md); they do not apply them.
+PENALTY_MONEY = "The SLA penalty: a percentage of the order value, set by customer tier. The rate is an assumption to confirm."
+NO_MONEY_YET = "Nothing is counted at risk, because no penalty or bill is tied to this problem. Value exposed is the whole order value."
+RULE_TEXT = {
+    "late_delivered": ("The carrier's Delivered time is later than the time promised in the ERP.", PENALTY_MONEY),
+    "late_undelivered": ("The promised time has passed and tracking has no Delivered event.", PENALTY_MONEY),
+    "above_contract": (f"The invoice is more than {TOLERANCE_PCT}% above the contracted rate.",
+                       "The part of the invoice above the contracted rate."),
+    "billed_twice": ("The order already has an earlier charge, so this one is treated as a duplicate.",
+                     "The whole second invoice."),
+    "billed_cancelled": ("The ERP says the order was cancelled, but a charge was invoiced.", "The whole invoice."),
+    "no_update_48h": (f"The shipment is in transit and has had no tracking update for over {STALL_HOURS} hours.", NO_MONEY_YET),
+    "status_conflict": ("Tracking says Delivered, but the ERP status or a later tracking event says otherwise.", NO_MONEY_YET),
+    "orphan_invoice": ("The invoice names an order that does not exist in the ERP.",
+                       "The whole invoice if it is a charge. A refund claim counts as zero."),
+    "orphan_tracking": ("The tracking events name an order that does not exist in the ERP.",
+                        "No money is known, because there is no order and no invoice to size it."),
+}
 
 
 # ---------- filters ----------
@@ -136,6 +157,7 @@ def work_queue(conn, carrier=None, tier=None, exception_type=None):
         "SELECT exception_id, exception_type, reason, order_id, invoice_id, carrier, tier,"
         " counted_cents, exposure_cents, detail FROM exceptions" + where +
         " ORDER BY counted_cents DESC, exposure_cents DESC, order_id, exception_id", params)
+    weights = _weights([r["counted_cents"] for r in rows])
     return [{
         "id": r["exception_id"],
         "type": r["exception_type"],
@@ -148,7 +170,9 @@ def work_queue(conn, carrier=None, tier=None, exception_type=None):
         "at_risk": usd(r["counted_cents"]),
         "value_exposed": usd(r["exposure_cents"]),
         "detail": r["detail"],
-    } for r in rows]
+        "weight": w,                         # bar length only
+        "priced": r["counted_cents"] > 0,    # false: exposed, but no money counted at risk
+    } for r, w in zip(rows, weights)]
 
 
 def _weights(values):
@@ -156,6 +180,12 @@ def _weights(values):
     This is layout sizing, not a money figure: the dollars are shown as their own text."""
     top = max(values) if values else 0
     return [int(round(v / top * 100)) if top else 0 for v in values]
+
+
+def _share(cents, total):
+    """Percent of all money at risk, for ribbon thickness. Layout sizing, like _weights, but on
+    one scale, so a fix's ribbon is exactly as thick as its part of the exception type."""
+    return round(float(cents) / float(total) * 100, 1) if total else 0
 
 
 def flow(conn, carrier=None, tier=None):
@@ -167,21 +197,27 @@ def flow(conn, carrier=None, tier=None):
     by_type = {t["exception_type"]: t for t in types}
     type_cents = [by_type.get(k, {}).get("cents", 0) for k in TYPE_LABELS]
     type_w = _weights(type_cents)
+    total = sum(type_cents)
+    # One bar per exception, so the page can show whether the money sits in a few or in many.
+    items = work_queue(conn, carrier, tier)
     type_nodes = [{
         "type": k, "label": TYPE_LABELS[k],
         "count": int(by_type.get(k, {}).get("n", 0)),
         "at_risk": usd(by_type.get(k, {}).get("cents", 0)),
-        "weight": w,
+        "weight": w, "share": _share(by_type.get(k, {}).get("cents", 0), total),
+        "items": [{key: r[key] for key in ("id", "order_id", "at_risk", "value_exposed", "weight", "priced")}
+                  for r in items if r["type"] == k],
     } for k, w in zip(TYPE_LABELS, type_w)]
 
     fixes = _rows(conn,
-        "SELECT reason, count(DISTINCT order_id) FILTER (WHERE counted_cents > 0) AS orders,"
+        "SELECT reason, min(exception_type) AS type, count(DISTINCT order_id) FILTER (WHERE counted_cents > 0) AS orders,"
         " sum(counted_cents) AS cents FROM exceptions" + where +
-        " GROUP BY 1 HAVING sum(counted_cents) > 0 ORDER BY 3 DESC, 1 LIMIT 3", params)
+        " GROUP BY 1 HAVING sum(counted_cents) > 0 ORDER BY 4 DESC, 1 LIMIT 3", params)
     fix_w = _weights([f["cents"] for f in fixes])
     fix_nodes = [{
-        "rank": i + 1, "reason": f["reason"], "label": FIX_TEXT.get(f["reason"], f["reason"]),
+        "rank": i + 1, "reason": f["reason"], "type": f["type"], "label": FIX_TEXT.get(f["reason"], f["reason"]),
         "orders": int(f["orders"]), "at_risk": usd(f["cents"]), "weight": w,
+        "share": _share(f["cents"], total),
     } for i, (f, w) in enumerate(zip(fixes, fix_w))]
 
     # Which systems each exception type reads. No dollar is split across systems.
@@ -307,6 +343,9 @@ def exception_detail(conn, exception_id):
         "at_risk": usd(exc["counted_cents"]),
         "value_exposed": usd(exc["exposure_cents"]),
         "detail": exc["detail"],
+        "rule": RULE_TEXT[reason][0],
+        "money_basis": RULE_TEXT[reason][1],
+        "fix": FIX_TEXT[reason],
         "erp": erp,
         "tracking": tracking,
         "invoice": invoice,

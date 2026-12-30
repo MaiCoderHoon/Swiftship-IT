@@ -110,6 +110,21 @@ def test_breach_rate_picking_a_tier_drops_the_split(conn):
     assert b["due"] > 0
 
 
+def test_flow_shares_are_on_one_scale(conn):
+    """A fix's ribbon must fit inside its exception type, or the picture would mislead."""
+    flow = D.dashboard(conn)["flow"]
+    types = {t["type"]: t["share"] for t in flow["types"]}
+    assert sum(types.values()) == pytest.approx(100, abs=0.3)  # each share is rounded to 0.1
+    for t in flow["types"]:
+        assert len(t["items"]) == t["count"]  # one bar per exception
+    for t, share in types.items():
+        assert sum(f["share"] for f in flow["fixes"] if f["type"] == t) <= share + 0.2
+
+
+def test_every_reason_has_a_rule_and_a_fix():
+    assert set(D.RULE_TEXT) == set(FIX_TEXT)
+
+
 # ---------- the work queue ----------
 
 @needs_db
