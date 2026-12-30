@@ -8,6 +8,7 @@ import DemoReport from './components/DemoReport.jsx'
 import DetailPanel from './components/DetailPanel.jsx'
 import Filters from './components/Filters.jsx'
 import Flow from './components/Flow.jsx'
+import { Logo } from './components/Icons.jsx'
 import Notice from './components/Notice.jsx'
 import Overview from './components/Overview.jsx'
 import Quarantine from './components/Quarantine.jsx'
@@ -236,6 +237,7 @@ export default function App() {
 function Loading({ label }) {
   return (
     <div role="status">
+      <Logo className="mx-auto mb-3 size-10" />
       <p className="text-center text-sm text-muted">{label}</p>
       <div aria-hidden="true" className="animate-pulse">
         <div className="mx-auto mt-4 h-20 w-80 max-w-full rounded-xl bg-wash" />

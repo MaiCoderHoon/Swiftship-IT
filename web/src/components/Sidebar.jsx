@@ -10,12 +10,9 @@ export default function Sidebar({ tab, onTab, counts, view, onView, asOf, busy, 
   ]
   return (
     <aside className="on-forest flex flex-col gap-4 rounded-2xl bg-forest p-4 text-panel lg:sticky lg:top-3 lg:h-[calc(100vh-1.5rem)] lg:gap-8 lg:overflow-y-auto">
-      <div className="flex items-center gap-3 px-1 lg:pt-2">
-        <Logo />
-        <p className="leading-tight">
-          <span className="block font-semibold">SwiftShip</span>
-          <span className="block text-sm text-mist">Control Tower</span>
-        </p>
+      <div role="img" aria-label="SwiftShip" className="flex items-center gap-2 px-1 lg:pt-2">
+        <Logo top="fill-white" bottom="fill-lime" className="size-9" />
+        <span aria-hidden="true" className="text-lg font-extrabold tracking-[0.05em] text-white">SWIFTSHIP</span>
       </div>
 
       <nav aria-label="Main" className="flex gap-1 lg:flex-col">

@@ -15,11 +15,13 @@ export function TypeIcon({ type, className = '' }) {
   )
 }
 
-export function Logo() {
+// The SwiftShip S: one shape, and the same shape turned half way round. The paths match
+// web/public/brand/, so change both together. The colours come from the caller.
+export function Logo({ top = 'fill-forest', bottom = 'fill-forest', className = 'size-8' }) {
   return (
-    <svg viewBox="0 0 32 32" aria-hidden="true" className="size-8 shrink-0">
-      <rect width="32" height="32" rx="8" className="fill-lime" />
-      <path d="M7 12.5h18M7 19.5h18M20 6l-8 20" className="stroke-forest" strokeWidth="3" strokeLinecap="round" fill="none" />
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={'shrink-0 ' + className}>
+      <path className={top} d="M29.28 6L60.28 6L44.5 19.5L28 19.5L26.39 25.25L38.64 25.25L21.36 38.75L20.11 38.75L12.19 27.75L15.2 17Z" />
+      <path className={bottom} d="M34.72 58L3.72 58L19.5 44.5L36 44.5L37.61 38.75L25.36 38.75L42.64 25.25L43.89 25.25L51.81 36.25L48.8 47Z" />
     </svg>
   )
 }
