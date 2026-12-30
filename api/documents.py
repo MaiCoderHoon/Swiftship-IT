@@ -5,29 +5,32 @@
 Fixed sentences with gaps. Every ID, date and dollar figure in a gap is read from the database.
 The reply windows are in the 'Assumptions' section of README.md.
 """
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from api.db import get_connection
-from api.figure_check import DOCS, check_figures
+from api.figure_check import DOCS, check_dates, check_figures
 from api.reconcile import _readme_value, read_as_of, reconcile
 from api.report import usd
 
 
 def day(ts):
+    ts = ts.astimezone(timezone.utc)  # the database returns times in its session's zone
     return f"{ts.day} {ts:%b %Y}"
 
 
 def when(ts):
-    return f"{day(ts)} {ts:%H:%M} UTC"
+    return f"{day(ts)} {ts.astimezone(timezone.utc):%H:%M} UTC"
 
 
 def hours(delta):
     n = int(delta.total_seconds() // 3600)
+    if n == 0:
+        return "less than 1 hour"
     return f"{n} hour" if n == 1 else f"{n} hours"
 
 
-def read_days(name) -> int:
-    return int(_readme_value(rf"^- {name}:\s*(\d+) days", f"- {name}: N days").group(1))
+def read_working_days(name) -> int:
+    return int(_readme_value(rf"^- {name}:\s*(\d+) working days", f"- {name}: N working days").group(1))
 
 
 # ---------- reading ----------
@@ -55,7 +58,7 @@ def load_order(conn, order_id):
     order = found[0]
     order["events"] = fetch_dicts(conn, "SELECT status, event_ts FROM tracking_events WHERE order_id = %s "
                                         "ORDER BY event_ts, seq", order_id)
-    order["invoices"] = fetch_dicts(conn, "SELECT invoice_id, kind, amount_cents, invoiced_at FROM invoices "
+    order["invoices"] = fetch_dicts(conn, "SELECT invoice_id, kind, carrier, amount_cents, invoiced_at FROM invoices "
                                           "WHERE order_id = %s ORDER BY invoiced_at, invoice_id", order_id)
     return order
 
@@ -75,10 +78,12 @@ def sla_cause(order, as_of):
         lines.append(f"The shipment arrived {hours(done - promised)} late.")
     else:
         lines.append(f"The shipment has not arrived. It is {hours(as_of - promised)} late.")
-    if len(events) > 1:
-        a, b = max(zip(events, events[1:]), key=lambda p: p[1]["event_ts"] - p[0]["event_ts"])
-        lines.append(f"The longest silence was {hours(b['event_ts'] - a['event_ts'])}, "
-                     f"between {a['status']} and {b['status']}.")
+    points = [(e["status"], e["event_ts"]) for e in events]
+    if not done:  # the silence since the last event counts too
+        points.append(("the report date", as_of))
+    if len(points) > 1:
+        a, b = max(zip(points, points[1:]), key=lambda p: p[1][1] - p[0][1])
+        lines.append(f"The longest silence was {hours(b[1] - a[1])}, between {a[0]} and {b[0]}.")
     delay = next((e for e in events if e["status"] == "Delayed"), None)
     if delay:
         gap = promised - delay["event_ts"]
@@ -136,7 +141,8 @@ def carrier_email(exception, order, reply_days):
         # The only dispute we have today. Fail loudly if the data changes.
         raise ValueError(f"no dispute template for {exception['reason']}")
     invoice = next(i for i in order["invoices"] if i["invoice_id"] == exception["invoice_id"])
-    due = exception["as_of"] + timedelta(days=reply_days)
+    if not invoice["carrier"]:
+        raise ValueError(f"{invoice['invoice_id']} has no carrier, so there is nobody to send the dispute to")
     pickup = next((e for e in order["events"] if e["status"] == "PickedUp"), None)
     seen = []
     if pickup:
@@ -145,47 +151,47 @@ def carrier_email(exception, order, reply_days):
     return "\n".join([
         f"## Carrier dispute notice: {order['order_id']}", "",
         f"**Subject:** Dispute of invoice {invoice['invoice_id']} for order {order['order_id']}", "",
-        f"Hello {exception['carrier']} billing team,", "",
+        f"Hello {invoice['carrier']} billing team,", "",
         f"We dispute invoice {invoice['invoice_id']} for {usd(invoice['amount_cents'])}. "
         f"Our records show order {order['order_id']} as cancelled. "
         f"The tracking records show {' and '.join(seen)}. "
-        f"Please send a credit note, or proof that the charge is due, by {day(due)}. "
-        f"If we have not heard from you by then, we will follow up on {day(due + timedelta(days=1))}.", "",
+        f"Please send a credit note, or proof that the charge is due, within {reply_days} working days of this email. "
+        f"If we have not heard from you by then, we will follow up the next working day.", "",
         "Regards,  ", "SwiftShip Logistics"])
 
 
 def customer_email(exception, order, update_days):
     done = delivered_at(order)
-    due = exception["as_of"] + timedelta(days=update_days)
     return "\n".join([
         f"## Customer update: {order['order_id']}", "",
         f"**Subject:** Your order {order['order_id']} arrived late", "",
         "Hello,", "",
         f"We are sorry that order {order['order_id']} arrived {hours(done - order['promised_at'])} late. "
         f"It was promised for {when(order['promised_at'])} and was delivered on {when(done)}. "
-        f"We are reviewing the delay with our carrier. "
-        f"We will send you an update, including whether a credit applies, by {day(due)}.", "",
+        f"We will send you an update, including whether a credit applies, within {update_days} working days.", "",
         "Regards,  ", "SwiftShip Logistics"])
 
 
 def emails_doc(conn):
     dispute = top_exceptions(conn, exception_type="billing_overcharge")[0]
     late = top_exceptions(conn, reason="late_delivered")[0]
-    intro = "# Emails\n\nDrafts, not sent. Written by `python -m api.documents`. Do not edit by hand."
+    intro = (f"Do not send the dispute email until the ERP status of {dispute['order_id']} is confirmed.\n\n"
+             "# Emails\n\nDrafts, not sent. Written by `python -m api.documents`. Do not edit by hand.")
     return "\n\n".join([
         intro,
-        carrier_email(dispute, load_order(conn, dispute["order_id"]), read_days("Carrier reply window")),
-        customer_email(late, load_order(conn, late["order_id"]), read_days("Customer update window")),
+        carrier_email(dispute, load_order(conn, dispute["order_id"]), read_working_days("Carrier reply window")),
+        customer_email(late, load_order(conn, late["order_id"]), read_working_days("Customer update window")),
     ]) + "\n"
 
 
 # ---------- write ----------
 
 def build_documents(conn):
-    """{file name: text}. Raises FigureError if any ID or dollar figure does not match."""
+    """{file name: text}. Raises FigureError on a wrong ID or dollar figure, or a future date in an email."""
     docs = {"root-causes.md": root_causes_doc(conn), "emails.md": emails_doc(conn)}
     for text in docs.values():
         check_figures(conn, text)
+    check_dates(docs["emails.md"], read_as_of().date())
     return docs
 
 
