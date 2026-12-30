@@ -89,6 +89,27 @@ def test_missing_exception_is_not_found(schema):
     assert error.value.status_code == 404
 
 
+@needs_db
+def test_root_causes_match_the_markdown(schema):
+    for source, name in FILES:
+        load_file(schema, source, ROOT / "data" / name)
+    reconcile(schema)
+    got = web.api_root_causes()
+    text = (ROOT / "docs" / "root-causes.md").read_text(encoding="utf-8")
+    assert len(got["causes"]) == 3
+    for c in got["causes"]:
+        assert f"## {c['order_id']}: " in text and f"penalty {c['penalty']}" in text
+        assert c["story"] in text
+        assert all(0 <= m["pos"] <= 100 for m in c["timeline"]["marks"])
+
+
+@needs_db
+def test_root_causes_before_the_report_is_an_error(schema):
+    with pytest.raises(HTTPException) as error:
+        web.api_root_causes()
+    assert error.value.status_code == 503
+
+
 def test_database_error_hides_the_detail(monkeypatch):
     def broken():
         raise RuntimeError("postgresql://user:secret@host/db refused")
@@ -103,5 +124,5 @@ def test_database_error_hides_the_detail(monkeypatch):
 def test_the_app_serves_the_built_dashboard_and_root_causes():
     # The API routes exist and the built frontend is mounted at "/".
     paths = {r.path for r in web.app.routes if hasattr(r, "path")}
-    assert {"/api/dashboard", "/api/exceptions/{exception_id}", "/api/quarantine"} <= paths
+    assert {"/api/dashboard", "/api/exceptions/{exception_id}", "/api/quarantine", "/api/root-causes"} <= paths
     assert Path(web.root_causes().path) == ROOT / "docs" / "root-causes.md"
