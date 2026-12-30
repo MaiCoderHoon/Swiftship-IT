@@ -1,4 +1,5 @@
-# Not uploaded to Vercel. The live app needs only app.py, api/, public/, docs/ and requirements.txt.
+# Not uploaded to Vercel. The live app needs app.py, api/, docs/, requirements.txt, and
+# web/ (which Vercel builds into web/dist during the build command).
 .env
 .env.*
 .venv
@@ -9,3 +10,5 @@ __pycache__
 data
 scripts
 tests
+web/node_modules
+web/dist

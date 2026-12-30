@@ -1,41 +1,80 @@
-"""The live web app. It only reads: `python -m api.report` builds the numbers it shows.
+"""The live web app. It only reads. All dollar figures are summed in SQL / Python
+(see api/dashboard.py and api/report.py) and arrive here as ready-made text.
 
-Run locally: uvicorn app:app
+Run locally:
+    uvicorn app:app                 (the API)
+    cd web && npm run dev           (the dashboard, which proxies /api to the API)
+Build for production:  cd web && npm run build   ->   web/dist, served at "/".
 """
 import logging
-from datetime import timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
+from api.dashboard import TYPE_LABELS, dashboard, exception_detail, quarantine_list
 from api.db import get_connection
-from api.report import NO_DISPUTE_DATA_CENTS, build_report, usd
 
 ROOT = Path(__file__).resolve().parent
 log = logging.getLogger(__name__)
 app = FastAPI()
 
 
-@app.get("/api/summary")
-def summary():
-    """Money arrives in the page as ready-made text, so the page never does arithmetic."""
+def _read():
+    """Open a connection, or turn any failure into a 503 that leaks no detail."""
     try:
-        with get_connection() as conn:
-            exposed_cents, at_risk_cents = build_report(conn)[3]
-            as_of = conn.execute("SELECT max(as_of) FROM exceptions").fetchone()[0]
+        return get_connection()
     except Exception:
-        log.exception("summary failed")  # the detail goes to the server log, never to the page
+        log.exception("database connection failed")
         raise HTTPException(503, "The report could not be read from the database.")
-    if as_of is None:  # no rows: say so, rather than show $0.00 as if it were a result
+
+
+@app.get("/api/dashboard")
+def api_dashboard(carrier: str | None = None, tier: str | None = None,
+                  type: str | None = None):
+    """KPIs, money cards, flow and the work queue for the given filters."""
+    if type is not None and type not in TYPE_LABELS:
+        raise HTTPException(422, f"unknown exception type {type!r}")
+    try:
+        with _read() as conn:
+            data = dashboard(conn, carrier=carrier, tier=tier, exception_type=type)
+    except HTTPException:
+        raise
+    except Exception:
+        log.exception("dashboard failed")
+        raise HTTPException(503, "The report could not be read from the database.")
+    if data is None:  # no exception rows yet: say so, rather than show $0.00 as a result
         raise HTTPException(503, "The report is not built yet. Run: python -m api.report")
-    return {
-        "project": "SwiftShip reconciliation",
-        "as_of": f"{as_of.astimezone(timezone.utc):%d %b %Y %H:%M} UTC",
-        "at_risk": usd(at_risk_cents),
-        "disputed": usd(NO_DISPUTE_DATA_CENTS),
-        "credited": usd(NO_DISPUTE_DATA_CENTS),
-    }
+    return data
+
+
+@app.get("/api/exceptions/{exception_id}")
+def api_exception(exception_id: int):
+    """One exception: the ERP, tracking and invoice records side by side."""
+    try:
+        with _read() as conn:
+            data = exception_detail(conn, exception_id)
+    except HTTPException:
+        raise
+    except Exception:
+        log.exception("exception detail failed")
+        raise HTTPException(503, "The record could not be read from the database.")
+    if data is None:
+        raise HTTPException(404, "No such exception. The report may have been rebuilt; reload.")
+    return data
+
+
+@app.get("/api/quarantine")
+def api_quarantine():
+    """The quarantined records with their exact reason."""
+    try:
+        with _read() as conn:
+            return {"records": quarantine_list(conn)}
+    except HTTPException:
+        raise
+    except Exception:
+        log.exception("quarantine failed")
+        raise HTTPException(503, "The quarantine list could not be read from the database.")
 
 
 @app.get("/docs/root-causes.md")
@@ -43,6 +82,6 @@ def root_causes():
     return FileResponse(ROOT / "docs" / "root-causes.md", media_type="text/plain")
 
 
-@app.get("/")
-def page():
-    return FileResponse(ROOT / "public" / "index.html")
+# The built dashboard. Every /api route above takes priority over these files.
+# check_dir is off so the app still imports before `npm run build` has run.
+app.frontend("/", directory=str(ROOT / "web" / "dist"), check_dir=False)

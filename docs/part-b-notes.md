@@ -34,4 +34,3 @@ The penalty is a percentage of order value by customer tier, rounded half up to 
 ## Not done yet
 - Disputed and credited show $0. No dispute status is recorded. The data does hold `refund_claim`
   invoices, which are not yet used.
-- No API or screen for these results yet.

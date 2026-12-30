@@ -18,7 +18,9 @@ from psycopg import sql
 from api.db import get_connection
 
 ROLE = "swiftship_read"
-TABLES = ["exceptions"]  # everything app.py reads; a new table needs its own grant
+# Everything the live app reads. The dashboard added the three source tables and quarantine
+# for the side-by-side record view and the Quarantine tab. A new table needs its own grant.
+TABLES = ["exceptions", "orders", "tracking_events", "invoices", "quarantine"]
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env.vercel"
 
 

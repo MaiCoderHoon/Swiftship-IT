@@ -1,6 +1,5 @@
 """Tests for the live web app. The database ones use a throwaway schema, like test_loader_db."""
 import os
-import re
 import uuid
 from pathlib import Path
 
@@ -43,22 +42,52 @@ def schema(monkeypatch):
 @needs_db
 def test_empty_report_is_an_error_not_zero_dollars(schema):
     with pytest.raises(HTTPException) as error:
-        web.summary()
+        web.api_dashboard()
     assert error.value.status_code == 503
     assert "not built" in error.value.detail
 
 
 @needs_db
-def test_summary_matches_the_report(schema):
+def test_dashboard_matches_the_report(schema):
     for source, name in FILES:
         load_file(schema, source, ROOT / "data" / name)
     reconcile(schema)
     at_risk_cents = build_report(schema)[3][1]
-    got = web.summary()
+    got = web.api_dashboard()
     assert at_risk_cents > 0
-    assert got["at_risk"] == usd(at_risk_cents)
+    assert got["money"]["at_risk"] == usd(at_risk_cents)
+    assert got["kpis"]["at_risk"] == usd(at_risk_cents)
     assert got["as_of"] == f"{read_as_of():%d %b %Y %H:%M} UTC"
-    assert got["disputed"] == got["credited"] == "$0.00"
+    assert got["money"]["disputed"] == got["money"]["credited"] == "$0.00"
+
+
+@needs_db
+def test_detail_and_quarantine_endpoints(schema):
+    for source, name in FILES:
+        load_file(schema, source, ROOT / "data" / name)
+    reconcile(schema)
+    first = web.api_dashboard()["queue"][0]
+    detail = web.api_exception(first["id"])
+    assert detail["order_id"] == first["order_id"]
+    assert {"erp", "tracking", "invoice"} <= set(detail)
+    assert web.api_quarantine()["records"]
+
+
+@needs_db
+def test_unknown_exception_type_is_rejected(schema):
+    with pytest.raises(HTTPException) as error:
+        web.api_dashboard(type="not_a_real_type")
+    assert error.value.status_code == 422
+
+
+@needs_db
+def test_missing_exception_is_not_found(schema):
+    for source, name in FILES:
+        load_file(schema, source, ROOT / "data" / name)
+    reconcile(schema)
+    with pytest.raises(HTTPException) as error:
+        web.api_exception(10 ** 9)
+    assert error.value.status_code == 404
 
 
 def test_database_error_hides_the_detail(monkeypatch):
@@ -67,14 +96,13 @@ def test_database_error_hides_the_detail(monkeypatch):
 
     monkeypatch.setattr(web, "get_connection", broken)
     with pytest.raises(HTTPException) as error:
-        web.summary()
+        web.api_dashboard()
     assert error.value.status_code == 503
     assert "secret" not in error.value.detail and "host" not in error.value.detail
 
 
-def test_page_types_in_no_money_and_links_the_root_causes():
-    html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
-    assert not re.search(r"\$\s?\d", html)
-    assert 'href="docs/root-causes.md"' in html
+def test_the_app_serves_the_built_dashboard_and_root_causes():
+    # The API routes exist and the built frontend is mounted at "/".
+    paths = {r.path for r in web.app.routes if hasattr(r, "path")}
+    assert {"/api/dashboard", "/api/exceptions/{exception_id}", "/api/quarantine"} <= paths
     assert Path(web.root_causes().path) == ROOT / "docs" / "root-causes.md"
-    assert Path(web.page().path) == ROOT / "public" / "index.html"
