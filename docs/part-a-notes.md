@@ -56,6 +56,6 @@ SELECT (SELECT count(*) FROM orders) AS orders, (SELECT count(*) FROM tracking_e
 After run 1 and again after run 2 this returned 56, 208, 68, 16 (after run 2, `load_batches` held 10 rows).
 
 ## Known limits
-- **Assumed:** slash dates are day/month; times with no zone are UTC; fixed rates EUR 1.10 and GBP 1.27 (the brief gives none); a missing carrier is stored as NULL ("Unassigned"); the contracted rate comes from an ERP `contracted_rate` column; "now" for Part B is fixed at 2026-12-15 12:00 UTC. The data is synthetic.
+- **Assumed:** slash dates are day/month; times with no zone are UTC; fixed rates EUR 1.10 and GBP 1.27 (the brief gives none); a missing carrier is stored as NULL ("Unassigned"); the contracted rate comes from an ERP `contracted_rate` column; Part B's "now" is the as-of date in the README. The data is synthetic.
 - **Not yet checked on the live site:** there is no deployed site yet. The loader has only been run from the command line, not from the API or Vercel.
 - Existing rows are read back on every load to spot duplicates. That is fine at this size, not for millions of rows.

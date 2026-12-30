@@ -18,12 +18,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from api.fx import RATES_TO_USD  # noqa: E402
+from api.reconcile import read_as_of  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "data"
 rng = random.Random(20261231)
 
 # The pretend "today". Part B stalled / late checks measure against this, not the real clock.
-SEED_NOW = datetime(2026, 12, 15, 12, 0)
+SEED_NOW = read_as_of().replace(tzinfo=None)  # from README.md
 H = timedelta(hours=1)
 
 CARRIERS = ["FFX", "BAR", "NST", "ZPH"]

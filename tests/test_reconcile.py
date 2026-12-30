@@ -2,12 +2,13 @@
 whole seed through a throwaway schema and compare with data/seed_manifest.json."""
 import json
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 
-from api.reconcile import find_exceptions, read_as_of, reconcile
+from api.reconcile import find_exceptions, penalty_cents, read_as_of, read_penalty_pct, reconcile
 from tests.test_loader_db import conn, load_everything  # noqa: F401  (conn is a pytest fixture)
 
-AS_OF = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
+AS_OF = read_as_of()  # from README.md
 MANIFEST = json.loads((Path(__file__).resolve().parent.parent / "data" / "seed_manifest.json").read_text())
 PLANTED = MANIFEST["planted_for_part_b"]
 
@@ -40,7 +41,8 @@ def test_sla_late_delivery_is_flagged_with_tier():
     o = order(promised=hours_before_as_of(100), tier="Enterprise")
     found = find_exceptions([o], [ev("O1", "Delivered", hours_before_as_of(90))], [], AS_OF)
     assert reasons(found) == [("sla_breach", "late_delivered")]
-    assert found[0]["tier"] == "Enterprise" and found[0]["counted_cents"] == 100_000
+    assert found[0]["tier"] == "Enterprise"
+    assert found[0]["exposure_cents"] == found[0]["counted_cents"] == 10_000  # penalty, not 100_000
 
 
 def test_sla_on_time_delivery_is_not_flagged():
@@ -52,6 +54,17 @@ def test_sla_undelivered_past_promise_is_flagged():
     o = order(promised=hours_before_as_of(10))
     found = find_exceptions([o], [ev("O1", "InTransit", hours_before_as_of(5))], [], AS_OF)
     assert reasons(found) == [("sla_breach", "late_undelivered")]
+
+
+def test_sla_penalty_is_10_percent_enterprise_and_5_percent_standard():
+    for tier, expected in [("Enterprise", 13_840), ("Standard", 6_920)]:  # order value $1,384.00
+        o = order(promised=hours_before_as_of(10), tier=tier, value=138_400)
+        found = find_exceptions([o], [], [], AS_OF)
+        assert [(e["exposure_cents"], e["counted_cents"]) for e in found] == [(expected, expected)]
+
+
+def test_penalty_rounds_half_a_cent_up():
+    assert penalty_cents(123_450, Decimal("5")) == 6_173  # 6172.5
 
 
 # ---------- billing overcharge ----------
@@ -83,6 +96,7 @@ def test_second_invoice_for_same_shipment_is_a_duplicate():
 def test_stalled_after_48_hours_in_transit():
     found = find_exceptions([order()], [ev("O1", "InTransit", hours_before_as_of(49))], [], AS_OF)
     assert reasons(found) == [("stalled_shipment", "no_update_48h")]
+    assert found[0]["exposure_cents"] == 100_000 and found[0]["counted_cents"] == 0
 
 
 def test_not_stalled_at_48_hours_or_when_delivered():
@@ -116,12 +130,20 @@ def test_cancelled_but_delivered_is_a_conflict():
 
 # ---------- never counted twice ----------
 
-def test_an_order_value_is_counted_once_across_sla_and_stalled():
+def test_a_late_and_stalled_order_counts_only_the_penalty():
     o = order(promised=hours_before_as_of(10))  # late AND stalled
     found = find_exceptions([o], [ev("O1", "InTransit", hours_before_as_of(60))], [], AS_OF)
     assert reasons(found) == [("sla_breach", "late_undelivered"), ("stalled_shipment", "no_update_48h")]
-    assert sum(e["exposure_cents"] for e in found) == 200_000   # exposure shows both
-    assert sum(e["counted_cents"] for e in found) == 100_000    # counted adds the order once
+    assert sum(e["exposure_cents"] for e in found) == 105_000   # penalty + stalled order value
+    assert sum(e["counted_cents"] for e in found) == 5_000      # the penalty, once
+
+
+def test_a_late_order_with_a_status_conflict_counts_only_the_penalty():
+    o = order(promised=hours_before_as_of(100))
+    events = [ev("O1", "Delivered", hours_before_as_of(90)), ev("O1", "InTransit", hours_before_as_of(80))]
+    found = find_exceptions([o], events, [], AS_OF)
+    assert reasons(found) == [("orphan_conflict", "status_conflict"), ("sla_breach", "late_delivered")]
+    assert sum(e["counted_cents"] for e in found) == 5_000
 
 
 def test_each_invoice_is_counted_once_even_if_cancelled_and_duplicated():
@@ -133,8 +155,9 @@ def test_each_invoice_is_counted_once_even_if_cancelled_and_duplicated():
 
 # ---------- the real seed, through a throwaway schema ----------
 
-def test_as_of_comes_from_the_readme():
+def test_readme_values_are_readable_and_match_the_seed():
     assert read_as_of() == datetime.fromisoformat(MANIFEST["seed_now"]).replace(tzinfo=timezone.utc)
+    assert set(read_penalty_pct()) == {"Enterprise", "Standard"}
 
 
 def test_seed_matches_the_planted_scenarios(conn):
@@ -149,14 +172,22 @@ def test_seed_matches_the_planted_scenarios(conn):
     assert orders_for("billed_twice") == PLANTED["duplicate_shipment_invoices_for_orders"]
     assert orders_for("above_contract") == sorted(PLANTED["overcharged_orders_pct_over_contract"])
     assert orders_for("billed_cancelled") == PLANTED["scenarios"]["cancelled"]
+    # Two known late orders: ORD-1002 is Enterprise ($1,384.00), ORD-1003 is Standard ($7,928.50).
+    penalties = conn.execute("SELECT order_id, counted_cents FROM exceptions WHERE reason = 'late_delivered' "
+                             "AND order_id IN ('ORD-1002', 'ORD-1003') ORDER BY 1").fetchall()
+    assert penalties == [("ORD-1002", 13_840), ("ORD-1003", 39_643)]
+    # Stalled and status conflicts keep their value but add nothing.
+    exposed, counted = conn.execute("SELECT sum(exposure_cents), sum(counted_cents) FROM exceptions "
+                                    "WHERE reason IN ('no_update_48h', 'status_conflict')").fetchone()
+    assert exposed > 0 and counted == 0
 
 
-def test_seed_never_counts_an_order_value_or_invoice_twice(conn):
+def test_seed_never_counts_an_order_or_invoice_twice(conn):
     load_everything(conn)
     reconcile(conn)
-    # Order-value money: at most one counted row per order among conflict / SLA / stalled.
+    # Order problems (no invoice): at most one counted row per order.
     dup = conn.execute("""SELECT order_id FROM exceptions WHERE counted_cents > 0 AND invoice_id IS NULL
-                          AND reason NOT IN ('orphan_tracking') GROUP BY order_id HAVING count(*) > 1""").fetchall()
+                          GROUP BY order_id HAVING count(*) > 1""").fetchall()
     assert dup == []
     # Invoice money: at most one exception row per invoice.
     dup = conn.execute("SELECT invoice_id FROM exceptions WHERE invoice_id IS NOT NULL "

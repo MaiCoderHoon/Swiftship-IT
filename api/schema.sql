@@ -66,9 +66,9 @@ CREATE TABLE IF NOT EXISTS quarantine (
 );
 
 -- Part B. Rebuilt in full on every reconcile run (delete + insert in one transaction).
--- exposure_cents = money tied to the problem. counted_cents = the part added to totals.
--- Order-value problems (status conflict, SLA breach, stalled) count the order value once, on
--- the highest-priority one. Each invoice is counted once. So no loss is added twice.
+-- exposure_cents = value exposed. counted_cents = money at risk, the part added to totals.
+-- SLA breach counts the penalty. Stalled and status conflicts count 0 until there is a claim
+-- or invoice. Each invoice is counted once. So no loss is added twice.
 CREATE TABLE IF NOT EXISTS exceptions (
     exception_id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     exception_type text   NOT NULL CHECK (exception_type IN
