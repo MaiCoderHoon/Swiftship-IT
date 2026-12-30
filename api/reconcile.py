@@ -52,6 +52,7 @@ def find_exceptions(orders, events, invoices, as_of, penalty_pct=None):
 
     exposure_cents = value exposed. counted_cents = money at risk, the part added to totals.
     """
+    from api.report import usd  # lazy: report imports this module, so a top-level import loops
     penalty_pct = penalty_pct or read_penalty_pct()
     by_id = {o["order_id"]: o for o in orders}
     events_by_order, invoices_by_order = {}, {}
@@ -123,7 +124,7 @@ def find_exceptions(orders, events, invoices, as_of, penalty_pct=None):
                 f"{inv['invoice_id']} is a second charge; first is {charges[0]['invoice_id']}", o, inv)
         elif o["contracted_rate_cents"] is not None and amount * 100 > o["contracted_rate_cents"] * (100 + TOLERANCE_PCT):
             add("billing_overcharge", "above_contract", o["order_id"], amount - o["contracted_rate_cents"],
-                f"{inv['invoice_id']} is {amount} cents vs contracted {o['contracted_rate_cents']} "
+                f"{inv['invoice_id']} is {usd(amount)} invoiced vs {usd(o['contracted_rate_cents'])} contracted "
                 f"(tolerance {TOLERANCE_PCT}%)", o, inv)
 
     # ---- orphan tracking: events for an order that is not in the ERP (no money known) ----

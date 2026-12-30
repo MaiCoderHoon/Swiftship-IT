@@ -147,6 +147,22 @@ def test_no_raw_cents_field_leaves_the_api(conn):
 # ---------- quarantine ----------
 
 @needs_db
+def test_no_exception_detail_says_cents(conn):
+    """Record details read money in dollars, never raw cents. Covers every reason on real data."""
+    details = [r[0] for r in conn.execute("SELECT detail FROM exceptions").fetchall()]
+    offenders = [d for d in details if "cent" in d.lower()]
+    assert offenders == [], offenders
+
+
+@needs_db
+def test_overcharge_detail_shows_dollars(conn):
+    one = conn.execute("SELECT detail FROM exceptions WHERE reason='above_contract' LIMIT 1").fetchone()[0]
+    assert "cent" not in one.lower()
+    assert "invoiced vs" in one and "contracted" in one
+    assert re.search(r"\$\d[\d,]*\.\d{2} invoiced vs \$\d[\d,]*\.\d{2} contracted", one), one
+
+
+@needs_db
 def test_quarantine_lists_every_rejected_row(conn):
     q = D.quarantine_list(conn)
     assert len(q) == conn.execute("SELECT count(*) FROM quarantine").fetchone()[0] == 16
