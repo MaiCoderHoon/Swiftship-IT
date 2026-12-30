@@ -1,22 +1,88 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
+/* The design system. Colour has one job each:
+   forest = the frame and primary buttons, lime = where to act (and the demo copy),
+   coral = money at risk and errors, amber with a "not equal" sign = records that disagree. */
 @theme {
-  --color-ink: #0f172a;
-  --color-muted: #64748b;
-  --color-line: #e2e8f0;
-  --color-risk: #b91c1c;
-  --color-flag: #fef08a;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  --color-forest: #14251f;
+  --color-forest-2: #20372e;
+  --color-forest-3: #38534a;
+  --color-mist: #a9bab1;      /* secondary text on forest */
+
+  --color-desk: #dcddd4;      /* behind the panels */
+  --color-panel: #fdfdf9;
+  --color-wash: #f3f4ec;      /* hover, table heads, quiet fills */
+  --color-line: #e2e4d9;
+  --color-line-2: #c6cabc;    /* control borders */
+  --color-ink: #14251f;
+  --color-muted: #5b6961;
+
+  --color-lime: #d8f36a;
+  --color-coral: #f0684a;     /* marks only */
+  --color-risk: #b53a1e;      /* the same meaning, dark enough for text */
+  --color-amber: #fdeeb8;
+  --color-amber-2: #d9a514;
+  --color-amber-ink: #6b4a00;
 }
 
 html {
-  background: #f1f5f9;
+  background: var(--color-desk);
   color: var(--color-ink);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  scrollbar-gutter: stable;
+}
+
+html:has(dialog[open]) { overflow: hidden; }
+
+button, select, summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.on-forest :focus-visible { outline-color: var(--color-lime); }
+[data-scroll]:focus-visible { outline: none; } /* the panel body takes focus only so the keys scroll it */
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line-2 bg-panel px-3.5 py-2
+      text-sm font-medium transition-colors hover:border-ink hover:bg-wash disabled:opacity-50;
+  }
+  .btn-primary { @apply border-forest bg-forest text-panel hover:border-forest-2 hover:bg-forest-2; }
+  .th { @apply px-3 py-2.5 text-left text-xs font-medium text-muted; }
+  .td { @apply px-3 py-3; }
+}
+
+/* Exceptions with no money counted: drawn, but visibly not an amount. */
+.hatch {
+  background: repeating-linear-gradient(135deg, var(--color-line-2) 0 1.5px, transparent 1.5px 4px);
+  border: 1px solid var(--color-line-2);
 }
 
 /* A field whose value disagrees across systems. */
 .mismatch {
-  background: var(--color-flag);
-  outline: 1px solid #eab308;
+  background: var(--color-amber);
+  box-shadow: inset 3px 0 0 var(--color-amber-2);
+}
+
+/* The flow draws itself downwards once: systems, then exceptions, then fixes. */
+@keyframes flow-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes slide-in { from { transform: translateX(48px); opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes march { to { stroke-dashoffset: -12; } }
+.flow-1 { animation: flow-down .35s ease-out both; }
+.flow-2 { animation: grow .45s cubic-bezier(.2, .8, .2, 1) .25s both; transform-origin: bottom; }
+.flow-3 { animation: flow-down .45s ease-out .6s both; }
+.marching { stroke-dasharray: 4 2; animation: march .6s linear infinite; }
+
+dialog.sheet[open] { animation: slide-in .22s ease-out; }
+dialog.sheet::backdrop { background: rgb(20 37 31 / .45); animation: fade-in .2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; }
 }
