@@ -1,5 +1,10 @@
 # Swiftship-IT
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="web/public/brand/swiftship-logo-horizontal-reverse.svg">
+  <img src="web/public/brand/swiftship-logo-horizontal.svg" alt="SwiftShip Control Tower" width="380">
+</picture>
+
 Finds where SwiftShip Logistics is losing money by comparing its orders, carrier tracking and invoices.
 
 [![Live site](https://img.shields.io/badge/live-swiftship--it.vercel.app-2563eb)](https://swiftship-it.vercel.app)
@@ -70,8 +75,6 @@ Ranked by money at risk.
 | 3 | Find the order behind unmatched invoices | $1,028.00 | 5 |
 
 ## Screenshots
-
-<!-- TODO: replace docs/screenshots/dashboard.png and docs/screenshots/detail.png with real screenshots. -->
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
