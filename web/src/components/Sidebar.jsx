@@ -6,6 +6,7 @@ export default function Sidebar({ tab, onTab, counts, view, onView, asOf, busy, 
   const tabs = [
     ['queue', 'Control tower', null],
     ['quarantine', 'Quarantine', counts.quarantined],
+    ['causes', 'Root causes', null],
     ['actions', 'Action log', counts.actions],
   ]
   return (

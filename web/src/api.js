@@ -37,6 +37,7 @@ export function fetchDashboard({ carrier, tier, type }, demo) {
 export const fetchException = (id, demo) => request(`/api/exceptions/${id}${demo ? '?demo=true' : ''}`)
 export const fetchQuarantine = (demo) => request(`/api/quarantine${demo ? '?demo=true' : ''}`)
 export const fetchActions = () => request('/api/demo/actions')
+export const fetchRootCauses = () => request('/api/root-causes')
 
 export const sendFeed = () => post('/api/demo/feed')
 export const sendFix = (source, recordHash, fields) =>

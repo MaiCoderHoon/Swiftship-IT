@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MotionConfig } from 'motion/react'
 import {
-  fetchActions, fetchDashboard, fetchException, fetchQuarantine, sendAction, sendFeed, sendFix, sendReset,
+  fetchActions, fetchDashboard, fetchException, fetchQuarantine, fetchRootCauses, sendAction, sendFeed, sendFix, sendReset,
 } from './api.js'
 import ActionLog from './components/ActionLog.jsx'
 import DemoReport from './components/DemoReport.jsx'
@@ -12,16 +12,20 @@ import { Logo } from './components/Icons.jsx'
 import Notice from './components/Notice.jsx'
 import Overview from './components/Overview.jsx'
 import Quarantine from './components/Quarantine.jsx'
+import RootCauses from './components/RootCauses.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import WorkQueue from './components/WorkQueue.jsx'
 
 const EMPTY_FILTERS = { carrier: '', tier: '', type: '' }
+// Tabs that have their own link, so /#root-causes opens straight on that page.
+const HASHES = { causes: '#root-causes' }
+const tabFromHash = () => Object.keys(HASHES).find((k) => HASHES[k] === window.location.hash) || 'queue'
 
 export default function App() {
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [data, setData] = useState(null)
   const [status, setStatus] = useState({ state: 'loading', message: '' })
-  const [tab, setTab] = useState('queue')
+  const [tab, setTab] = useState(tabFromHash)
   const [focus, setFocus] = useState(null) // the fix whose rows the work queue is narrowed to
   const queueRef = useRef(null)
 
@@ -39,6 +43,10 @@ export default function App() {
   const [actions, setActions] = useState(null)
   const [actionsStatus, setActionsStatus] = useState({ state: 'idle', message: '' })
   const [logVersion, setLogVersion] = useState(0)
+
+  const [causes, setCauses] = useState(null)
+  const [causesStatus, setCausesStatus] = useState({ state: 'idle', message: '' })
+  const [causesVersion, setCausesVersion] = useState(0)
 
   const demo = view === 'demo'
 
@@ -74,6 +82,29 @@ export default function App() {
       .catch((e) => { if (live) setQuarantineStatus({ state: 'error', message: e.message }) })
     return () => { live = false }
   }, [tab, demo, version])
+
+  useEffect(() => {
+    if (tab !== 'causes' || causes) return
+    let live = true
+    setCausesStatus({ state: 'loading', message: '' })
+    fetchRootCauses()
+      .then((d) => { if (live) { setCauses(d); setCausesStatus({ state: 'ready', message: '' }) } })
+      .catch((e) => { if (live) setCausesStatus({ state: 'error', message: e.message }) })
+    return () => { live = false }
+  }, [tab, causes, causesVersion])
+
+  // Keep the address in step with the tab, and follow the back button.
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  const openTab = (next) => {
+    setTab(next)
+    const hash = HASHES[next] || ''
+    if (window.location.hash !== hash) history.pushState(null, '', hash || window.location.pathname + window.location.search)
+    window.scrollTo(0, 0)
+  }
 
   useEffect(() => {
     let live = true
@@ -158,7 +189,7 @@ export default function App() {
       <div className="mx-auto grid max-w-[100rem] grid-cols-1 gap-3 p-3 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <Sidebar
           tab={tab}
-          onTab={(next) => { setTab(next); window.scrollTo(0, 0) }}
+          onTab={openTab}
           counts={{ quarantined: ready ? data.kpis.quarantined : null, actions: actions?.length }}
           view={view}
           onView={changeView}
@@ -194,7 +225,7 @@ export default function App() {
           {ready && tab === 'queue' && (
             <div aria-busy={loading} className={'transition-opacity ' + (loading ? 'opacity-60' : '')}>
               <Overview money={data.money} kpis={data.kpis} filters={data.filters} options={data.options}
-                onReviewQuarantine={() => { setTab('quarantine'); window.scrollTo(0, 0) }} />
+                onReviewQuarantine={() => openTab('quarantine')} />
               <div className="mt-10">
                 <Flow flow={data.flow} activeType={filters.type} activeReason={focus?.reason}
                   onType={(type) => changeFilters({ ...filters, type })} onFix={showFix} onOpen={setSelectedId} />
@@ -209,11 +240,15 @@ export default function App() {
             <Quarantine records={quarantine} status={quarantineStatus} busy={busy} onReplay={replay} />
           )}
           {ready && tab === 'actions' && <ActionLog actions={actions} status={actionsStatus} />}
+          {ready && tab === 'causes' && (
+            <RootCauses data={causes} status={causesStatus} demo={demo} onRetry={() => setCausesVersion((v) => v + 1)} />
+          )}
 
           <footer className="mt-14 border-t border-line pt-4 text-xs leading-relaxed text-muted">
             Every dollar figure is calculated in Python and SQL. This page only displays them.
             The as-of date and SLA penalty rates are assumptions to confirm with SwiftShip.{' '}
-            <a className="underline underline-offset-4 hover:text-ink" href="/docs/root-causes.md">Read the root causes</a>
+            <a className="underline underline-offset-4 hover:text-ink" href="#root-causes"
+              onClick={(e) => { e.preventDefault(); openTab('causes') }}>Read the root causes</a>
           </footer>
         </main>
       </div>
