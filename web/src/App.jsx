@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MotionConfig } from 'motion/react'
+import { EASE_OUT, runMotion } from './gsap.js'
 import {
   fetchActions, fetchDashboard, fetchException, fetchQuarantine, fetchRootCauses, sendAction, sendFeed, sendFix, sendReset,
 } from './api.js'
@@ -47,8 +48,27 @@ export default function App() {
   const [causes, setCauses] = useState(null)
   const [causesStatus, setCausesStatus] = useState({ state: 'idle', message: '' })
   const [causesVersion, setCausesVersion] = useState(0)
+  const stageRef = useRef(null)
+  const sweepRef = useRef(null)
 
   const demo = view === 'demo'
+
+  // Smooth GSAP screen transition when switching tabs or toggling Live / Demo.
+  useEffect(() => runMotion(stageRef.current, (gsap) => {
+    gsap.fromTo(stageRef.current,
+      { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: 0.32, ease: EASE_OUT, clearProps: 'opacity,transform' })
+  }), [tab, view])
+
+  useEffect(() => {
+    if (!sweepRef.current) return undefined
+    return runMotion(sweepRef.current, (gsap) => {
+      const tl = gsap.timeline()
+      tl.set(sweepRef.current, { transformOrigin: 'left center', scaleX: 0, opacity: 1 })
+        .to(sweepRef.current, { scaleX: 1, duration: 0.28, ease: 'power2.out' })
+        .to(sweepRef.current, { opacity: 0, duration: 0.22, ease: 'power1.out' })
+    })
+  }, [tab, view])
 
   useEffect(() => {
     let live = true
@@ -199,7 +219,9 @@ export default function App() {
           onReset={reset}
         />
 
-        <main className="min-w-0 rounded-2xl bg-panel px-4 pb-10 sm:px-8">
+        <main className="relative min-w-0 overflow-x-clip rounded-2xl bg-panel px-4 pb-10 sm:px-8">
+          <div ref={sweepRef} aria-hidden="true"
+            className={'pointer-events-none absolute inset-x-0 top-0 z-30 h-0.5 opacity-0 ' + (demo ? 'bg-forest' : 'bg-lime')} />
           {ready && tab === 'queue' && (
             <div className="z-20 -mx-4 mb-6 flex min-h-16 flex-wrap items-center justify-between gap-3 rounded-t-2xl bg-panel px-4 py-3 sm:-mx-8 sm:px-8 md:sticky md:top-0">
               <Filters options={data.options} filters={filters} onChange={changeFilters} />
@@ -222,27 +244,29 @@ export default function App() {
                 action={<button type="button" className="btn" onClick={() => setVersion((v) => v + 1)}>Try again</button>}>{status.message}</Notice>
             : <Loading label={`Loading the ${demo ? 'demo' : 'real'} figures…`} />)}
 
-          {ready && tab === 'queue' && (
-            <div aria-busy={loading} className={'transition-opacity ' + (loading ? 'opacity-60' : '')}>
-              <Overview money={data.money} kpis={data.kpis} filters={data.filters} options={data.options}
-                onReviewQuarantine={() => openTab('quarantine')} />
-              <div className="mt-10">
-                <Flow flow={data.flow} activeType={filters.type} activeReason={focus?.reason}
-                  onType={(type) => changeFilters({ ...filters, type })} onFix={showFix} onOpen={setSelectedId} />
+          <div ref={stageRef}>
+            {ready && tab === 'queue' && (
+              <div aria-busy={loading} className={'transition-opacity ' + (loading ? 'opacity-60' : '')}>
+                <Overview money={data.money} kpis={data.kpis} filters={data.filters} options={data.options}
+                  onReviewQuarantine={() => openTab('quarantine')} />
+                <div className="mt-10">
+                  <Flow flow={data.flow} activeType={filters.type} activeReason={focus?.reason}
+                    onType={(type) => changeFilters({ ...filters, type })} onFix={showFix} onOpen={setSelectedId} />
+                </div>
+                <div ref={queueRef} className="mt-14 scroll-mt-20">
+                  <WorkQueue queue={queue} selectedId={selectedId} onSelect={setSelectedId} lastAction={lastAction}
+                    focus={focus} onClearFocus={() => setFocus(null)} tierPicked={Boolean(filters.tier)} />
+                </div>
               </div>
-              <div ref={queueRef} className="mt-14 scroll-mt-20">
-                <WorkQueue queue={queue} selectedId={selectedId} onSelect={setSelectedId} lastAction={lastAction}
-                  focus={focus} onClearFocus={() => setFocus(null)} tierPicked={Boolean(filters.tier)} />
-              </div>
-            </div>
-          )}
-          {ready && tab === 'quarantine' && (
-            <Quarantine records={quarantine} status={quarantineStatus} busy={busy} onReplay={replay} />
-          )}
-          {ready && tab === 'actions' && <ActionLog actions={actions} status={actionsStatus} />}
-          {ready && tab === 'causes' && (
-            <RootCauses data={causes} status={causesStatus} demo={demo} onRetry={() => setCausesVersion((v) => v + 1)} />
-          )}
+            )}
+            {ready && tab === 'quarantine' && (
+              <Quarantine records={quarantine} status={quarantineStatus} busy={busy} onReplay={replay} />
+            )}
+            {ready && tab === 'actions' && <ActionLog actions={actions} status={actionsStatus} />}
+            {ready && tab === 'causes' && (
+              <RootCauses data={causes} status={causesStatus} demo={demo} onRetry={() => setCausesVersion((v) => v + 1)} />
+            )}
+          </div>
 
           <footer className="mt-14 border-t border-line pt-4 text-xs leading-relaxed text-muted">
             Every dollar figure is calculated in Python and SQL. This page only displays them.
