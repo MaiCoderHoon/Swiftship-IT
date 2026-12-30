@@ -64,3 +64,22 @@ CREATE TABLE IF NOT EXISTS quarantine (
     -- Re-loading the same bad record does not add a second row.
     UNIQUE (source, record_hash)
 );
+
+-- Part B. Rebuilt in full on every reconcile run (delete + insert in one transaction).
+-- exposure_cents = money tied to the problem. counted_cents = the part added to totals.
+-- Order-value problems (status conflict, SLA breach, stalled) count the order value once, on
+-- the highest-priority one. Each invoice is counted once. So no loss is added twice.
+CREATE TABLE IF NOT EXISTS exceptions (
+    exception_id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    exception_type text   NOT NULL CHECK (exception_type IN
+                   ('sla_breach', 'billing_overcharge', 'stalled_shipment', 'orphan_conflict')),
+    reason         text   NOT NULL,
+    order_id       text   NOT NULL,
+    invoice_id     text,                    -- set for billing problems
+    carrier        text   NOT NULL,         -- 'Unassigned' when unknown
+    tier           text,                    -- NULL for orphans (no ERP order)
+    exposure_cents bigint NOT NULL CHECK (exposure_cents >= 0),
+    counted_cents  bigint NOT NULL CHECK (counted_cents >= 0 AND counted_cents <= exposure_cents),
+    detail         text   NOT NULL,
+    as_of          timestamptz NOT NULL
+);
