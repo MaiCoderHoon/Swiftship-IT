@@ -11,6 +11,7 @@ FILES = [("erp", "erp_orders.csv"), ("erp", "erp_orders.json"), ("tracking", "tr
 
 def main(data_dir="data"):
     with get_connection() as conn:
+        conn.autocommit = True  # each file is its own transaction (see load_file)
         for source, name in FILES:
             r = load_file(conn, source, Path(data_dir) / name)
             print(f"{r['file']:22} read {r['rows_read']:4}  inserted {r['inserted']:4}  "
