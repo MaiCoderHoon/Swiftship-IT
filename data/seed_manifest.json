@@ -1,0 +1,258 @@
+{
+ "seed_now": "2026-12-15T12:00:00",
+ "load_order": [
+  "erp_orders.csv",
+  "erp_orders.json",
+  "tracking_events.json",
+  "invoices.json",
+  "invoices.csv"
+ ],
+ "rules": {
+  "duplicate": "same id and identical content as a loaded row: counted as duplicate, not inserted",
+  "conflicting_duplicate": "same id but different content: first row wins, later row quarantined",
+  "orphans": "load normally (no foreign key); Part B raises them",
+  "missing_carrier": "load with NULL carrier",
+  "reason_codes": "loader reasons start with '<reason_code>:'",
+  "timestamps": "no zone means UTC; slash dates are day/month (all seed slash dates have day > 12)"
+ },
+ "expected": {
+  "erp": {
+   "rows_read": 64,
+   "inserted": 56,
+   "duplicate": 3,
+   "quarantined": 5
+  },
+  "tracking": {
+   "rows_read": 221,
+   "inserted": 208,
+   "duplicate": 8,
+   "quarantined": 5
+  },
+  "invoice": {
+   "rows_read": 78,
+   "inserted": 68,
+   "duplicate": 4,
+   "quarantined": 6
+  }
+ },
+ "quarantine": [
+  {
+   "source": "erp",
+   "id": null,
+   "reason_code": "missing_id"
+  },
+  {
+   "source": "erp",
+   "id": "ORD-BAD1",
+   "reason_code": "bad_date"
+  },
+  {
+   "source": "erp",
+   "id": "ORD-BAD2",
+   "reason_code": "bad_amount"
+  },
+  {
+   "source": "erp",
+   "id": "ORD-BAD3",
+   "reason_code": "bad_tier"
+  },
+  {
+   "source": "erp",
+   "id": "ORD-1003",
+   "reason_code": "conflicting_duplicate"
+  },
+  {
+   "source": "tracking",
+   "id": "ORD-1005",
+   "reason_code": "missing_id"
+  },
+  {
+   "source": "tracking",
+   "id": "ORD-1006",
+   "reason_code": "unknown_status"
+  },
+  {
+   "source": "tracking",
+   "id": "ORD-1007",
+   "reason_code": "bad_date"
+  },
+  {
+   "source": "tracking",
+   "id": "EVT-BAD03",
+   "reason_code": "missing_order_id"
+  },
+  {
+   "source": "tracking",
+   "id": "EVT-00178",
+   "reason_code": "conflicting_duplicate"
+  },
+  {
+   "source": "invoice",
+   "id": "ORD-1010",
+   "reason_code": "missing_id"
+  },
+  {
+   "source": "invoice",
+   "id": "ORD-1011",
+   "reason_code": "bad_amount"
+  },
+  {
+   "source": "invoice",
+   "id": "ORD-1012",
+   "reason_code": "unknown_currency"
+  },
+  {
+   "source": "invoice",
+   "id": "ORD-1013",
+   "reason_code": "negative_amount"
+  },
+  {
+   "source": "invoice",
+   "id": "ORD-1014",
+   "reason_code": "bad_date"
+  },
+  {
+   "source": "invoice",
+   "id": "INV-5030",
+   "reason_code": "conflicting_duplicate"
+  }
+ ],
+ "faults": {
+  "missing_carrier_orders": [
+   "ORD-1020",
+   "ORD-1038"
+  ],
+  "orphan_event_orders": [
+   "ORD-9100",
+   "ORD-9101",
+   "ORD-9102",
+   "ORD-9103",
+   "ORD-9104",
+   "ORD-9105",
+   "ORD-9106",
+   "ORD-9107"
+  ],
+  "orphan_invoice_orders": [
+   "ORD-9200",
+   "ORD-9201",
+   "ORD-9202",
+   "ORD-9203",
+   "ORD-9204"
+  ],
+  "orders_with_out_of_order_events": 23,
+  "duplicate_webhook_event_ids": [
+   "EVT-00006",
+   "EVT-00052",
+   "EVT-00088",
+   "EVT-00107",
+   "EVT-00132",
+   "EVT-00156",
+   "EVT-00167",
+   "EVT-00197"
+  ]
+ },
+ "planted_for_part_b": {
+  "scenarios": {
+   "cancelled": [
+    "ORD-1018",
+    "ORD-1047",
+    "ORD-1052"
+   ],
+   "conflict": [
+    "ORD-1010",
+    "ORD-1028",
+    "ORD-1032"
+   ],
+   "in_flight": [
+    "ORD-1011",
+    "ORD-1016",
+    "ORD-1019",
+    "ORD-1037",
+    "ORD-1041",
+    "ORD-1048"
+   ],
+   "late_delivered": [
+    "ORD-1002",
+    "ORD-1003",
+    "ORD-1023",
+    "ORD-1024",
+    "ORD-1029",
+    "ORD-1044",
+    "ORD-1045",
+    "ORD-1050",
+    "ORD-1055"
+   ],
+   "late_undelivered": [
+    "ORD-1020",
+    "ORD-1022",
+    "ORD-1034",
+    "ORD-1046"
+   ],
+   "on_time": [
+    "ORD-1001",
+    "ORD-1004",
+    "ORD-1005",
+    "ORD-1006",
+    "ORD-1007",
+    "ORD-1009",
+    "ORD-1013",
+    "ORD-1014",
+    "ORD-1015",
+    "ORD-1017",
+    "ORD-1021",
+    "ORD-1026",
+    "ORD-1030",
+    "ORD-1031",
+    "ORD-1033",
+    "ORD-1035",
+    "ORD-1036",
+    "ORD-1039",
+    "ORD-1040",
+    "ORD-1042",
+    "ORD-1043",
+    "ORD-1049",
+    "ORD-1051",
+    "ORD-1054",
+    "ORD-1056"
+   ],
+   "stalled": [
+    "ORD-1008",
+    "ORD-1012",
+    "ORD-1025",
+    "ORD-1027",
+    "ORD-1038",
+    "ORD-1053"
+   ]
+  },
+  "cancelled_but_delivered": "ORD-1018",
+  "overcharged_orders_pct_over_contract": {
+   "ORD-1002": 31,
+   "ORD-1004": 21,
+   "ORD-1019": 14,
+   "ORD-1028": 33,
+   "ORD-1033": 15,
+   "ORD-1040": 40,
+   "ORD-1041": 12,
+   "ORD-1043": 38
+  },
+  "duplicate_shipment_invoices_for_orders": [
+   "ORD-1001",
+   "ORD-1036",
+   "ORD-1049",
+   "ORD-1051"
+  ],
+  "orders_with_no_invoice": [
+   "ORD-1014",
+   "ORD-1022",
+   "ORD-1038"
+  ],
+  "refund_claim_orders": [
+   "ORD-1002",
+   "ORD-1023",
+   "ORD-1024",
+   "ORD-1029",
+   "ORD-1045",
+   "ORD-1055"
+  ]
+ }
+}

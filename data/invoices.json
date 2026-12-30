@@ -1,0 +1,322 @@
+[
+ {
+  "invoice_id": "INV-5001",
+  "order_id": "ORD-1001",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "EUR 139.94",
+  "invoice_date": "2026-11-09T06:00:00Z"
+ },
+ {
+  "invoice_id": "INV-5002",
+  "order_id": "ORD-1002",
+  "carrier": "BAR",
+  "type": "charge",
+  "amount": "364.51",
+  "invoice_date": "Nov 27, 2026 08:00"
+ },
+ {
+  "invoice_id": "INV-5003",
+  "order_id": "ORD-1003",
+  "carrier": "BAR",
+  "type": "charge",
+  "amount": "190.14",
+  "invoice_date": "Dec 01, 2026 10:00"
+ },
+ {
+  "invoice_id": "INV-5004",
+  "order_id": "ORD-1004",
+  "carrier": "BAR",
+  "type": "charge",
+  "amount": "EUR 93.77",
+  "invoice_date": "2026-12-03 16:00:00"
+ },
+ {
+  "invoice_id": "INV-5005",
+  "order_id": "ORD-1005",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "$374.47",
+  "invoice_date": "2026-12-12T13:00:00Z"
+ },
+ {
+  "invoice_id": "INV-5006",
+  "order_id": "ORD-1006",
+  "carrier": "ZPH",
+  "type": "charge",
+  "amount": "$287.39",
+  "invoice_date": "Nov 23, 2026 00:00"
+ },
+ {
+  "invoice_id": "INV-5007",
+  "order_id": "ORD-1007",
+  "carrier": "ZPH",
+  "type": "charge",
+  "amount": "GBP 275.17",
+  "invoice_date": "2026-11-10T10:00:00Z"
+ },
+ {
+  "invoice_id": "INV-5008",
+  "order_id": "ORD-1008",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "$144.04",
+  "invoice_date": "15/12/2026 12:00"
+ },
+ {
+  "invoice_id": "INV-5009",
+  "order_id": "ORD-1009",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "EUR 112.63",
+  "invoice_date": "2026-12-07 15:00:00"
+ },
+ {
+  "invoice_id": "INV-5010",
+  "order_id": "ORD-1010",
+  "carrier": "NST",
+  "type": "charge",
+  "amount": "EUR 95.22",
+  "invoice_date": "2026-11-20 00:00:00"
+ },
+ {
+  "invoice_id": "INV-5011",
+  "order_id": "ORD-1011",
+  "carrier": "NST",
+  "type": "charge",
+  "amount": "EUR 326.76",
+  "invoice_date": "Dec 15, 2026 12:00"
+ },
+ {
+  "invoice_id": "INV-5012",
+  "order_id": "ORD-1012",
+  "carrier": "BAR",
+  "type": "charge",
+  "amount": "$267.56",
+  "invoice_date": "2026-12-15T12:00:00Z"
+ },
+ {
+  "invoice_id": "INV-5013",
+  "order_id": "ORD-1013",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "171.67",
+  "invoice_date": "2026-11-28T06:00:00Z"
+ },
+ {
+  "invoice_id": "INV-5014",
+  "order_id": "ORD-1015",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "$133.06",
+  "invoice_date": "20/11/2026 13:00"
+ },
+ {
+  "invoice_id": "INV-5015",
+  "order_id": "ORD-1016",
+  "carrier": "BAR",
+  "type": "charge",
+  "amount": "$215.73",
+  "invoice_date": "2026-12-15 12:00:00"
+ },
+ {
+  "invoice_id": "INV-5016",
+  "order_id": "ORD-1017",
+  "carrier": "NST",
+  "type": "charge",
+  "amount": "$361.09",
+  "invoice_date": "2026-11-15T05:00:00Z"
+ },
+ {
+  "invoice_id": "INV-5017",
+  "order_id": "ORD-1018",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "262.99",
+  "invoice_date": "26/11/2026 08:00"
+ },
+ {
+  "invoice_id": "INV-5018",
+  "order_id": "ORD-1019",
+  "carrier": "ZPH",
+  "type": "charge",
+  "amount": "GBP 179.53",
+  "invoice_date": "15/12/2026 12:00"
+ },
+ {
+  "invoice_id": "INV-5019",
+  "order_id": "ORD-1020",
+  "carrier": "NST",
+  "type": "charge",
+  "amount": "$76.82",
+  "invoice_date": "Dec 14, 2026 07:00"
+ },
+ {
+  "invoice_id": "INV-5020",
+  "order_id": "ORD-1021",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "223.64",
+  "invoice_date": "2026-11-11 09:00:00"
+ },
+ {
+  "invoice_id": "INV-5021",
+  "order_id": "ORD-1023",
+  "carrier": "BAR",
+  "type": "charge",
+  "amount": "213.99",
+  "invoice_date": "27/11/2026 14:00"
+ },
+ {
+  "invoice_id": "INV-5022",
+  "order_id": "ORD-1024",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "331.02",
+  "invoice_date": "Dec 13, 2026 07:00"
+ },
+ {
+  "invoice_id": "INV-5023",
+  "order_id": "ORD-1025",
+  "carrier": "BAR",
+  "type": "charge",
+  "amount": "259.75",
+  "invoice_date": "2026-12-15 12:00:00"
+ },
+ {
+  "invoice_id": "INV-5024",
+  "order_id": "ORD-1026",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "290.93",
+  "invoice_date": "2026-11-16T10:00:00Z"
+ },
+ {
+  "invoice_id": "INV-5025",
+  "order_id": "ORD-1027",
+  "carrier": "ZPH",
+  "type": "charge",
+  "amount": "97.54",
+  "invoice_date": "Dec 15, 2026 12:00"
+ },
+ {
+  "invoice_id": "INV-5026",
+  "order_id": "ORD-1028",
+  "carrier": "NST",
+  "type": "charge",
+  "amount": "$293.60",
+  "invoice_date": "Nov 25, 2026 16:00"
+ },
+ {
+  "invoice_id": "INV-5027",
+  "order_id": "ORD-1029",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "$309.68",
+  "invoice_date": "2026-11-16 13:00:00"
+ },
+ {
+  "invoice_id": "INV-5028",
+  "order_id": "ORD-1030",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "$314.07",
+  "invoice_date": "29/11/2026 11:00"
+ },
+ {
+  "invoice_id": "INV-5029",
+  "order_id": "ORD-1031",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "310.59",
+  "invoice_date": "23/11/2026 02:00"
+ },
+ {
+  "invoice_id": "INV-5030",
+  "order_id": "ORD-1032",
+  "carrier": "ZPH",
+  "type": "charge",
+  "amount": "$226.28",
+  "invoice_date": "2026-12-08 06:00:00"
+ },
+ {
+  "invoice_id": "INV-5031",
+  "order_id": "ORD-1033",
+  "carrier": "ZPH",
+  "type": "charge",
+  "amount": "GBP 169.10",
+  "invoice_date": "Dec 08, 2026 08:00"
+ },
+ {
+  "invoice_id": "INV-5032",
+  "order_id": "ORD-1034",
+  "carrier": "ZPH",
+  "type": "charge",
+  "amount": "257.79",
+  "invoice_date": "Dec 15, 2026 12:00"
+ },
+ {
+  "invoice_id": "INV-5033",
+  "order_id": "ORD-1035",
+  "carrier": "NST",
+  "type": "charge",
+  "amount": "EUR 227.29",
+  "invoice_date": "2026-11-30 08:00:00"
+ },
+ {
+  "invoice_id": "INV-5034",
+  "order_id": "ORD-1036",
+  "carrier": "NST",
+  "type": "charge",
+  "amount": "273.88",
+  "invoice_date": "2026-11-10T22:00:00Z"
+ },
+ {
+  "invoice_id": "INV-5035",
+  "order_id": "ORD-1037",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "349.68",
+  "invoice_date": "2026-12-15 12:00:00"
+ },
+ {
+  "invoice_id": "INV-5036",
+  "order_id": "ORD-1039",
+  "carrier": "FFX",
+  "type": "charge",
+  "amount": "$48.88",
+  "invoice_date": "2026-11-10 12:00:00"
+ },
+ {
+  "invoice_id": "INV-5037",
+  "order_id": "ORD-1040",
+  "carrier": "BAR",
+  "type": "charge",
+  "amount": "$510.65",
+  "invoice_date": "24/11/2026 03:00"
+ },
+ {
+  "invoice_id": "INV-5038",
+  "order_id": "ORD-1041",
+  "carrier": "NST",
+  "type": "charge",
+  "amount": "EUR 164.69",
+  "invoice_date": "2026-12-15 12:00:00"
+ },
+ {
+  "invoice_id": "INV-5039",
+  "order_id": "ORD-1042",
+  "carrier": "BAR",
+  "type": "charge",
+  "amount": "$80.02",
+  "invoice_date": "22/11/2026 00:00"
+ },
+ {
+  "invoice_id": "INV-5040",
+  "order_id": "ORD-1043",
+  "carrier": "ZPH",
+  "type": "charge",
+  "amount": "105.22",
+  "invoice_date": "2026-12-06 12:00:00"
+ }
+]
