@@ -1,66 +1,131 @@
 # Swiftship-IT
 
-Reconciles SwiftShip Logistics ERP, carrier tracking and billing data and shows where the money is going.
+Finds where SwiftShip Logistics is losing money by comparing its orders, carrier tracking and invoices.
 
-## Part A: messy data in safely
-Seed data, a loader that is safe to run twice, and a quarantine table. See [docs/part-a-notes.md](docs/part-a-notes.md).
+[![Live site](https://img.shields.io/badge/live-swiftship--it.vercel.app-2563eb)](https://swiftship-it.vercel.app)
+[![Tests](https://img.shields.io/badge/tests-156_passed%2C_1_skipped-brightgreen)](tests/)
 
-## Part B: reconcile
-Run `python -m api.report`. Rules and assumptions are in [docs/part-b-notes.md](docs/part-b-notes.md).
+The test badge records a local run on 30 Dec 2026. It does not update by itself.
 
-## Part C: diagnosis and emails
-Run `python -m api.documents`. It writes [docs/root-causes.md](docs/root-causes.md) and [docs/emails.md](docs/emails.md)
-from the database, using fixed templates and no LLM. `python -m api.figure_check` checks every ID and dollar figure in both, and that no email has a date after the as-of date.
+[![Live demo](https://img.shields.io/badge/Live_demo-Open_the_dashboard-2563eb?style=for-the-badge)](https://swiftship-it.vercel.app)
 
-## The live dashboard
-A React + Vite dashboard (in [web/](web/)) served by the same FastAPI app. It only displays
-figures; every dollar is summed in SQL / Python ([api/dashboard.py](api/dashboard.py)).
+No login or key is needed. The page opens on the loaded data. Its demo buttons change a copy only.
 
-- KPIs: total at risk, SLA breach rate (late over due, split by tier), overcharges found, quarantined records.
-- Money at risk, disputed and credited shown as three separate figures.
-- Filters: carrier, customer tier, exception type.
-- Click an exception for the ERP, tracking and invoice records side by side, with mismatches highlighted.
-- A Quarantine tab and a 3-systems → 4-exceptions → top-3-fixes flow.
+## At a glance
 
-Run locally:
+| Measure | Value |
+|---|---|
+| Total at risk | $6,431.95 |
+| Value exposed | $56,318.45 |
+| SLA breach rate | 13 of 41 (31.7%) |
+| Overcharges | 15 |
+| Quarantined records | 16 |
 
+- **At risk:** late-delivery penalties, overcharges and invoices with no matching order.
+- **Value exposed:** the order or invoice value touched by a problem. It is not all lost money.
+- **SLA** (service level agreement): the promise to deliver by a set time.
+- **Quarantine:** the holding list for rows that could not be loaded, each with its reason.
+
+The data is made up for this project. It is messy on purpose.
+
+## How it works
+
+```mermaid
+flowchart LR
+    ERP["ERP orders"] --> L["Loader"]
+    TRK["Carrier tracking"] --> L
+    INV["Invoices"] --> L
+    L -->|bad rows| Q["Quarantine"]
+    L -->|good rows| R["Reconciliation"]
+    Q --> D["Dashboard"]
+    R --> D
 ```
-uvicorn app:app              # the API on :8000
-cd web && npm install && npm run dev   # the dashboard on :5173, proxying /api to :8000
+
+- **ERP:** the company's order system.
+- **Loader:** reads the files and cleans each row. Loading the same files twice adds nothing.
+- **Reconciliation:** compares the three sources and lists what does not match.
+
+## What the four exception types mean
+
+An exception is a problem that needs a person to look at it.
+
+| Type | In plain words | Rows | At risk |
+|---|---|---|---|
+| SLA breach | The order arrived late, or is still not there after the promised time. | 13 | $3,204.40 |
+| Billing overcharge | The bill is more than 5% over the agreed rate, is a second bill, or is for a cancelled order. | 15 | $2,199.55 |
+| Stalled shipment | The parcel is on its way but has had no update for over 48 hours. | 6 | $0.00 |
+| Orphan or conflict | A record has no matching order, or two records disagree. | 17 | $1,028.00 |
+
+Stalled shipments count $0.00 because no penalty or bill is tied to the stall itself.
+Their value exposed is $29,442.00.
+
+## Top three fixes
+
+Ranked by money at risk.
+
+| Rank | Fix | At risk | Orders |
+|---|---|---|---|
+| 1 | Cut SLA penalties on late deliveries | $1,951.07 | 9 |
+| 2 | Deliver the shipments already past their promise | $1,253.33 | 4 |
+| 3 | Find the order behind unmatched invoices | $1,028.00 | 5 |
+
+## Screenshots
+
+<!-- TODO: replace docs/screenshots/dashboard.png and docs/screenshots/detail.png with real screenshots. -->
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+![One exception with its three records side by side](docs/screenshots/detail.png)
+
+## Run it locally
+
+You need Python 3.14, Node 22.12 or newer, and an empty Postgres database.
+Use Git Bash, macOS or Linux. Windows PowerShell 5.1 does not accept `&&`.
+
+```bash
+pip install -r requirements.txt
+cp -n env.example .env    # -n keeps an existing .env. Then add your database address.
+python -m api.init_db && python -m api.load && python -m api.report
+npm --prefix web ci && npm --prefix web run build
+uvicorn app:app
 ```
 
-Build for production (what Vercel runs): `cd web && npm ci && npm run build` → `web/dist`,
-which the app serves at `/`. The live app uses the `swiftship_read` login; run
-`python -m scripts.create_read_role` once to create the demo tables and grant access.
+Then open http://localhost:8000.
 
-## Demo buttons
-The page opens on the real data. The demo buttons change a copy of it, shown under **Demo**.
+## Assumptions to confirm with SwiftShip
 
-- **Fix and replay** (Quarantine tab): edit a rejected record and run it again.
-- **Simulate dirty feed**: add a new messy batch made in code ([api/feed.py](api/feed.py)). A known
-  renamed column is mapped; an unknown one quarantines every row of that file with the reason.
-- **Approve / Resolve / Escalate** (inside an exception): one row each in the action log.
-  They do not change any money figure.
-- **Reset demo**: empty the demo tables, including the action log.
+These are **assumptions, not contract terms**. The brief does not give them.
 
-The web app can write only `demo_feed_rows`, `demo_quarantine_fixes` and `demo_actions`; the real
-tables are SELECT-only for it, which the database enforces. To show new figures,
-[api/demo.py](api/demo.py) copies the data into temporary tables, applies the demo changes with the
-same loader and rules, and rolls it all back. That needs Neon's direct (not pooled) connection.
-
-Anyone with the link can press these, so they stop at 5 feed batches, 50 fixes, 200 actions and
-200 characters per field. The demo is shared by all visitors.
-
-Note: the loader itself reads columns by name and ignores extra ones, so a renamed `carrier` or
-`contracted_rate` column in a real file would load as blank without a warning. The demo feed
-checks column names first; `python -m api.load` does not.
-
-## Assumptions
-The brief does not give these values, so they are **assumptions to confirm with SwiftShip**.
-The code reads them from this list, so change them here only.
+The code reads the next five lines, so keep their wording. Change a value here to change it.
 
 - As-of date: 2026-12-15 12:00 UTC
 - SLA penalty, Enterprise: 10% of order value
 - SLA penalty, Standard: 5% of order value
 - Carrier reply window: 5 working days
 - Customer update window: 3 working days
+
+The "as-of date" is the moment treated as now. UTC is the standard world clock.
+
+These are set in the code, not here:
+
+- Overcharge tolerance: 5% above the agreed rate ([api/reconcile.py](api/reconcile.py)).
+- Currency rates: 1 EUR is 1.10 USD, and 1 GBP is 1.27 USD ([api/fx.py](api/fx.py)).
+
+## Known limits
+
+- **Renamed columns are ignored.** A renamed carrier or agreed-rate column loads as blank,
+  with no warning. The demo feed checks column names. The main loader does not.
+- **Changed rows are not applied.** The loader keeps the first version of a row.
+  A later version with the same ID goes to quarantine.
+- **The demo is shared and resets.** All visitors see the same demo copy.
+  Any of them can press Reset demo, which clears it.
+- **Disputed and credited are $0.00.** There is no dispute data.
+  The data has refund claims, but the rules do not use them yet.
+
+## Read more
+
+- [Root causes](docs/root-causes.md): the three costliest single cases.
+- [Customer emails](docs/emails.md): two drafts, filled from the database with no AI model.
+- [Part A notes](docs/part-a-notes.md): loading messy data.
+- [Part B notes](docs/part-b-notes.md): the matching and money rules.
+- [Dashboard notes](docs/designs/live-dashboard.md): the plan the screen was built from.
