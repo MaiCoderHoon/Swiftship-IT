@@ -6,6 +6,7 @@ import {
 } from './api.js'
 import ActionLog from './components/ActionLog.jsx'
 import DemoReport from './components/DemoReport.jsx'
+import CarrierTotals from './components/CarrierTotals.jsx'
 import DetailPanel from './components/DetailPanel.jsx'
 import Filters from './components/Filters.jsx'
 import Flow from './components/Flow.jsx'
@@ -249,6 +250,9 @@ export default function App() {
               <div aria-busy={loading} className={'transition-opacity ' + (loading ? 'opacity-60' : '')}>
                 <Overview money={data.money} kpis={data.kpis} filters={data.filters} options={data.options}
                   onReviewQuarantine={() => openTab('quarantine')} />
+                <div className="mt-8">
+                  <CarrierTotals rows={data.by_carrier} />
+                </div>
                 <div className="mt-10">
                   <Flow flow={data.flow} activeType={filters.type} activeReason={focus?.reason}
                     onType={(type) => changeFilters({ ...filters, type })} onFix={showFix} onOpen={setSelectedId} />

@@ -107,6 +107,16 @@ def money_cards(conn, carrier=None, tier=None, exception_type=None):
     }
 
 
+def by_carrier(conn, carrier=None, tier=None, exception_type=None):
+    """Money at risk per carrier, largest first. Takes the same filters as the headline figure,
+    so the rows always add up to it."""
+    where, params = _exc_where(carrier, tier, exception_type)
+    rows = _rows(conn,
+        "SELECT carrier, count(*) AS n, sum(counted_cents) AS cents FROM exceptions" + where +
+        " GROUP BY carrier ORDER BY cents DESC, carrier", params)
+    return [{"carrier": r["carrier"], "count": r["n"], "at_risk": usd(r["cents"])} for r in rows]
+
+
 def breach_rate(conn, carrier=None, tier=None):
     """Late Active orders over Active orders that are due (delivered, or the promise has
     passed). Responds to carrier and tier only. Shown with both counts, overall and by tier."""
@@ -265,6 +275,7 @@ def dashboard(conn, carrier=None, tier=None, exception_type=None):
             "overcharges": overcharges(conn, carrier, tier),
             "quarantined": quarantined_count(conn),
         },
+        "by_carrier": by_carrier(conn, carrier, tier, exception_type),
         "flow": flow(conn, carrier, tier),
         "queue": work_queue(conn, carrier, tier, exception_type),
     }

@@ -63,6 +63,18 @@ def test_disputed_and_credited_are_zero(conn):
 
 
 @needs_db
+def test_carrier_totals_match_sql_and_follow_the_filters(conn):
+    for tier, typ in ((None, None), ("Enterprise", None), (None, "billing_overcharge")):
+        rows = D.dashboard(conn, tier=tier, exception_type=typ)["by_carrier"]
+        where, params = D._exc_where(None, tier, typ)
+        direct = dict(conn.execute(
+            "SELECT carrier, sum(counted_cents) FROM exceptions" + where + " GROUP BY carrier", params).fetchall())
+        assert {r["carrier"]: r["at_risk"] for r in rows} == {c: usd(v) for c, v in direct.items()}, (tier, typ)
+    one = D.dashboard(conn, carrier="FFX")
+    assert [(r["carrier"], r["at_risk"]) for r in one["by_carrier"]] == [("FFX", one["money"]["at_risk"])]
+
+
+@needs_db
 def test_every_filter_matches_a_direct_sql_sum(conn):
     for carrier in (None, "FFX", "Unassigned"):
         for tier in (None, "Enterprise", "Standard"):
