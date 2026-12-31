@@ -13,6 +13,12 @@ The test badge records a local run on 30 Dec 2026. It does not update by itself.
 
 No login or key is needed. The page opens on the loaded data. Its demo buttons change a copy only.
 
+## Video walkthrough
+
+[![Watch the walkthrough video](docs/video/walkthrough.png)](docs/video/walkthrough.mp4)
+
+Click the picture to watch. It runs just under 3 minutes, with captions and no sound.
+
 ## At a glance
 
 | Measure | Value |
