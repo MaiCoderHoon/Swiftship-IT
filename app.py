@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from api import demo as demo_data
 from api.dashboard import TYPE_LABELS, dashboard, exception_detail
 from api.db import get_connection, get_direct_connection
+from api.diagnosis import diagnose
 from api.documents import root_causes_view
 
 ROOT = Path(__file__).resolve().parent
@@ -69,6 +70,13 @@ def api_exception(exception_id: int, demo: bool = False):
     if data is None:
         raise HTTPException(404, "No such exception. The report may have been rebuilt; reload.")
     return data
+
+
+@app.get("/api/exceptions/{exception_id}/diagnosis")
+def api_diagnosis(exception_id: int, demo: bool = False):
+    """A short diagnosis of one exception, from Gemini or the template (see api/diagnosis.py)."""
+    detail = api_exception(exception_id, demo)  # the database connection is closed again by now
+    return diagnose(detail)
 
 
 @app.get("/api/quarantine")
