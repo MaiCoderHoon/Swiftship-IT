@@ -103,9 +103,16 @@ Each time a card is opened makes one call.
 You need Python 3.14, Node 22.12 or newer, and an empty Postgres database.
 Use Git Bash, macOS or Linux. Windows PowerShell 5.1 does not accept `&&`.
 
+First create a file named `.env` in the project folder with your database address:
+
+```
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require
+```
+
+Git ignores `.env`, so it is never committed. Then run:
+
 ```bash
 pip install -r requirements.txt
-cp -n env.example .env    # -n keeps an existing .env. Then add your database address.
 python -m api.init_db && python -m api.load && python -m api.report
 npm --prefix web ci && npm --prefix web run build
 uvicorn app:app

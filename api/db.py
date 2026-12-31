@@ -11,7 +11,7 @@ load_dotenv()
 def _url():
     url = os.environ.get("DATABASE_URL")
     if not url:
-        raise RuntimeError("DATABASE_URL is not set. Copy env.example to .env and fill it in.")
+        raise RuntimeError("DATABASE_URL is not set. Put DATABASE_URL=... in a .env file.")
     return url
 
 
