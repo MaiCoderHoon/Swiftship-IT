@@ -30,7 +30,9 @@ Use only the record you are given. Write three short sentences in plain text, wi
 what happened, the figures, and the next step.
 Copy every ID, date, time and dollar amount exactly as the record writes it.
 Do not calculate, add up, convert, round or count anything yourself.
-Write no number that is not in the record."""
+Write no number that is not in the record.
+Call at_risk "at risk" and value_exposed "value exposed". Never call either one disputed or credited.
+A date belongs only to the event, order or invoice it is listed with in the record."""
 
 
 # ---------- the source record ----------
