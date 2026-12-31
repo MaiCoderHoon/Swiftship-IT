@@ -75,6 +75,23 @@ Ranked by money at risk.
 | 2 | Deliver the shipments already past their promise | $1,253.33 | 4 |
 | 3 | Find the order behind unmatched invoices | $1,028.00 | 5 |
 
+## Diagnosis on each exception
+
+Open an exception to read a short diagnosis: what happened, the figures and the next step.
+The tag on the card says who wrote it.
+
+- **LLM:** Gemini wrote it, and it passed the grounding check.
+- **Template:** built from the same record. Used when there is no key, when the call fails or
+  takes too long, or when the check fails. The server log says which.
+
+The check ([api/diagnosis.py](api/diagnosis.py)) rejects any dollar figure, date, time, ID or
+count that is not in the exception's record. It does not check that a sentence uses a value
+correctly: a text that swaps "at risk" and "value exposed" would pass.
+
+To turn Gemini on, put `GEMINI_API_KEY` in `.env`. `LLM_MODEL` picks the model
+(default `gemini-3.5-flash-lite`). That sends the exception's record to Google.
+Each time a card is opened makes one call.
+
 ## Screenshots
 
 ![Dashboard](docs/screenshots/dashboard.png)
