@@ -1,9 +1,6 @@
 # Swiftship-IT
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="web/public/brand/swiftship-logo-horizontal-reverse.svg">
-  <img src="web/public/brand/swiftship-logo-horizontal.svg" alt="SwiftShip Control Tower" width="380">
-</picture>
+<img src="web/public/brand/swiftship-logo-readme.png" alt="SwiftShip Logistics" width="420">
 
 Finds where SwiftShip Logistics is losing money by comparing its orders, carrier tracking and invoices.
 
