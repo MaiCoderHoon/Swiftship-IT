@@ -279,6 +279,7 @@ export default function App() {
 
       <DetailPanel
         open={selectedId != null}
+        demo={demo}
         row={data?.queue.find((r) => r.id === selectedId)}
         detail={detail?.id === selectedId ? detail : null} // never the last record under the next one's number
         status={detailStatus}

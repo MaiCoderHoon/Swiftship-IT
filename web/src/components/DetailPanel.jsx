@@ -2,11 +2,12 @@
 // proof, which is the three systems side by side. The server decides which fields disagree;
 // this panel only paints the marked ones. On a phone the three columns stack.
 import { useEffect, useRef, useState } from 'react'
+import { fetchDiagnosis } from '../api.js'
 import { EASE_OUT, EASE_SNAPPY, runMotion } from '../gsap.js'
 import Notice from './Notice.jsx'
 import { TypeIcon } from './Icons.jsx'
 
-export default function DetailPanel({ open, row, detail, status, position, onStep, lastAction, onClose, onAction }) {
+export default function DetailPanel({ open, demo, row, detail, status, position, onStep, lastAction, onClose, onAction }) {
   const dialog = useRef(null)
   const contentRef = useRef(null)
 
@@ -107,6 +108,8 @@ export default function DetailPanel({ open, row, detail, status, position, onSte
                   <Answer title="What to do"><span className="font-medium">{detail.fix}</span></Answer>
                 </div>
 
+                <Diagnosis key={`${detail.id}-${demo}`} id={detail.id} demo={demo} />
+
                 <div className="mt-8 flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="font-medium">What each system says</h3>
                   <p className="text-xs text-muted"><span className="mismatch mr-1.5 inline-block rounded px-2 font-medium text-amber-ink">≠</span>marks the fields behind the flag</p>
@@ -133,6 +136,33 @@ function Answer({ title, children }) {
       <h3 className="text-xs text-muted">{title}</h3>
       <p className="mt-1 text-pretty">{children}</p>
     </div>
+  )
+}
+
+// Asked for separately, so the records never wait for the model. The server checks the text
+// against the records and says who wrote it: "LLM" or "Template".
+function Diagnosis({ id, demo }) {
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let live = true
+    fetchDiagnosis(id, demo)
+      .then((d) => { if (live) setResult(d) })
+      .catch((e) => { if (live) setError(e.message) })
+    return () => { live = false }
+  }, [id, demo])
+
+  return (
+    <section className="mt-6 rounded-xl border border-line-2 p-5 text-sm">
+      <div className="flex items-center gap-2">
+        <h3 className="font-medium">Diagnosis</h3>
+        {result && <span className="rounded bg-lime px-1.5 text-xs font-medium text-forest">{result.source}</span>}
+      </div>
+      <p role="status" className={'mt-2 text-pretty ' + (result ? '' : 'text-muted')}>
+        {result ? result.text : error || 'Writing the diagnosis…'}
+      </p>
+    </section>
   )
 }
 
