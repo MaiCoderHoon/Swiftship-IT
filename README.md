@@ -152,8 +152,6 @@ These are set in the code, not here:
 
 ## Read more
 
+- [Customer handover](CUSTOMER_HANDOVER.md): findings, savings and a plan for the VP of Operations.
 - [Root causes](docs/root-causes.md): the three costliest single cases.
 - [Customer emails](docs/emails.md): two drafts, filled from the database with no AI model.
-- [Part A notes](docs/part-a-notes.md): loading messy data.
-- [Part B notes](docs/part-b-notes.md): the matching and money rules.
-- [Dashboard notes](docs/designs/live-dashboard.md): the plan the screen was built from.
