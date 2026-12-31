@@ -15,7 +15,7 @@ No login or key is needed. The page opens on the loaded data. Its demo buttons c
 
 ## Video walkthrough
 
-[![Watch the walkthrough video](docs/video/walkthrough.png)](docs/video/walkthrough.mp4)
+[![Watch the walkthrough video](docs/video/walkthrough.png)](https://swiftship-it.vercel.app/walkthrough.mp4)
 
 Click the picture to watch. It runs just under 3 minutes, with captions and no sound.
 
