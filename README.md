@@ -5,9 +5,9 @@
 Finds where SwiftShip Logistics is losing money by comparing its orders, carrier tracking and invoices.
 
 [![Live site](https://img.shields.io/badge/live-swiftship--it.vercel.app-2563eb)](https://swiftship-it.vercel.app)
-[![Tests](https://img.shields.io/badge/tests-156_passed%2C_1_skipped-brightgreen)](tests/)
+[![Tests](https://img.shields.io/badge/tests-192_passed%2C_1_skipped-brightgreen)](tests/)
 
-The test badge records a local run on 30 Dec 2026. It does not update by itself.
+The test badge records a local run on 31 Dec 2026. It does not update by itself.
 
 [![Live demo](https://img.shields.io/badge/Live_demo-Open_the_dashboard-2563eb?style=for-the-badge)](https://swiftship-it.vercel.app)
 
